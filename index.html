@@ -1,0 +1,2008 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>タイマー</title>
+<style>
+:root{
+  --bg:#f3f6fb;--fg:#10223f;--muted:#6b7a92;--track:#dbe5f5;
+  --work:#1d4ed8;--rest:#38a3f5;--btn-line:#c3d1e8;--slack:#f59e0b;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b1424;--fg:#e8eefb;--muted:#8da0bd;--track:#1c2b47;
+    --work:#4f8cff;--rest:#6fc3ff;--btn-line:#2a3d62;--slack:#fbbf24;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0b1424;--fg:#e8eefb;--muted:#8da0bd;--track:#1c2b47;
+  --work:#4f8cff;--rest:#6fc3ff;--btn-line:#2a3d62;--slack:#fbbf24;
+}
+[hidden]{display:none!important}
+html{height:100%}
+body{
+  margin:0;min-height:100%;display:flex;touch-action:manipulation;
+  background:var(--bg);color:var(--fg);
+  font-family:"Hiragino Sans","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;
+}
+main{
+  width:100%;max-width:1100px;margin:auto;padding:16px;box-sizing:border-box;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:20px;text-align:center;
+}
+.center{order:0}.right{order:1}.left{order:2}
+.side{width:100%;max-width:160px;margin:0 auto;text-align:left;font-size:.75rem;color:var(--muted)}
+@media (min-width:700px){
+  main{grid-template-columns:minmax(0,160px) minmax(300px,1fr) minmax(0,160px);align-items:center}
+  .left{order:0;justify-self:start;align-self:start;margin:0}
+  .center{order:1}
+  .right{order:2;justify-self:end;align-self:stretch;display:flex;flex-direction:column;margin:0}
+  .right .endbig{margin-top:auto}
+  .right #subjects{margin-bottom:16px}
+}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.stat{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.stat b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+.stat.total{border-top:1px solid var(--btn-line)}
+.stat.gap{margin-top:16px}
+.cap{margin:16px 0 4px;font-size:.8rem}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--btn-line)}
+.list b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+.list .none{border-top:0;padding-left:0}
+.now{margin:10px 0;color:var(--fg);font-size:.8rem;min-height:1.2em}
+svg{display:block;width:min(88vw,74vh,620px);height:auto;margin:0 auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
+circle{fill:none;stroke-width:12}
+.track{stroke:var(--track)}
+.arc{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .25s linear,stroke .4s,opacity .3s}
+svg.paused .arc{opacity:.4}
+.tick{stroke:var(--muted);stroke-width:.8;opacity:.55}
+.tick.major{stroke-width:1.2;opacity:.8}
+text{font-size:6.5px;fill:var(--muted);text-anchor:middle;dominant-baseline:central;font-variant-numeric:tabular-nums;opacity:.85}
+.bar{display:flex;justify-content:space-between;align-items:center;width:min(88vw,74vh,620px);margin:0 auto 14px;color:var(--muted)}
+.sets{display:flex;align-items:center;gap:6px;font-size:.85rem}
+.sets b{min-width:1.4em;text-align:center;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
+.clock{font-size:.95rem;font-variant-numeric:tabular-nums}
+.btns{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:22px}
+.center .btns button{font-size:1.15rem;padding:16px 30px;min-width:120px}
+button{
+  font:inherit;font-size:.8rem;padding:7px 14px;border-radius:999px;cursor:pointer;
+  background:transparent;color:var(--muted);border:1px solid var(--btn-line);
+}
+.step{padding:0;width:26px;height:26px;line-height:1;font-size:1rem}
+.toggle{margin-bottom:8px}
+.small{font-size:.72rem;padding:6px 10px}
+.subj{display:block;width:100%;margin:0 0 8px;padding:13px 16px;font-size:1rem;text-align:left;border-radius:14px}
+.endbig{display:block;width:100%;margin:16px 0 0;padding:13px 16px;font-size:1rem;text-align:left;border-radius:14px}
+.subj.on,.tabs button.on{background:var(--work);border-color:var(--work);color:#fff;font-weight:600}
+button:focus-visible,svg:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.list li.ed{cursor:pointer}
+.box textarea{font:inherit;font-size:.8rem;width:100%;height:220px;box-sizing:border-box;padding:8px;background:transparent;color:var(--fg);border:1px solid var(--btn-line);border-radius:8px}
+.box.wide{width:min(92vw,520px)}
+.box input[type=text]{font:inherit;font-size:1rem;padding:8px;width:160px;background:transparent;color:var(--fg);border:1px solid var(--btn-line);border-radius:8px}
+#subedit{margin-top:10px}
+.cap2{margin:22px 0 8px;font-size:.9rem;color:var(--muted)}
+.pieW{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+svg.pie{width:200px;height:200px;margin:0;cursor:default}
+.plg{font-size:.9rem;line-height:2}
+.ro{position:fixed;top:0;left:0;right:0;background:#b45309;color:#fff;padding:10px;font-size:.85rem;z-index:60;text-align:center}
+.warn{color:#ef4444;font-size:.8rem;margin:6px 0;line-height:1.5}
+.pbar{display:flex;height:20px;border-radius:10px;overflow:hidden;margin:8px 0 14px}
+.pbar i{display:block;height:100%}
+.sync{font-size:.7rem;color:var(--muted);margin-top:10px;line-height:1.5}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 6px}
+.kpi{background:var(--track);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:2px}
+.kpi small{color:var(--muted);font-size:.72rem}.kpi b{font-size:1.25rem}.kpi i{font-style:normal;color:var(--muted);font-size:.7rem;min-height:1em}
+.ins{margin:6px 0;padding:0;list-style:none;font-size:.9rem;line-height:1.7}
+.ins li{padding:8px 12px;margin:6px 0;border-radius:10px;background:var(--track)}
+.hbar{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:.85rem}
+.hbar i{display:block;height:14px;border-radius:7px;background:var(--work);flex:none}
+.aibox{border:1px solid var(--btn-line);border-radius:14px;padding:14px;margin:10px 0}
+.aiout{font-size:.92rem;line-height:1.8;margin-top:10px;min-height:2em}
+.aibtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.aibtns button,.airow button{font-size:.85rem;padding:9px 16px}
+.airow{display:flex;gap:8px;margin-top:10px}
+.airow input{flex:1;min-width:0;font:inherit;padding:9px;border-radius:10px;background:transparent;color:var(--fg);border:1px solid var(--btn-line)}
+.goalrow{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0}
+.gcard{display:flex;flex-direction:column;align-items:center;gap:2px;width:112px;text-align:center}
+.gcard b{font-size:.85rem}.gcard small{color:var(--muted);font-size:.7rem}
+.grow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;font-size:.9rem}
+.grow input{font:inherit;width:100px;padding:7px;text-align:right;background:transparent;color:var(--fg);border:1px solid var(--btn-line);border-radius:8px}
+.cgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0}
+.cwd div{text-align:center;color:var(--muted);font-size:.75rem}
+.cc{min-height:56px;border-radius:10px;padding:4px 6px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer}
+.cc.empty{background:none;cursor:default}
+.cc small{font-size:.7rem;color:var(--muted)}.cc b{font-size:.8rem;font-weight:600}
+.cc.sel{outline:2px solid var(--work)}
+.swt{font-size:76px;font-weight:300;fill:var(--fg);opacity:1}
+.sws{font-size:16px;fill:var(--muted);opacity:1}
+.swtoggle{border:0!important;font-size:.72rem!important;padding:4px 8px!important;opacity:.65}
+.swtoggle.on{color:var(--work);opacity:1;font-weight:600}
+.zoom{display:flex;align-items:center;gap:10px;margin:8px 0;color:var(--muted);font-size:.8rem}
+.tl{position:relative;margin:4px 0 14px}
+.hl.hh{border-top-color:var(--muted)}
+.hl{position:absolute;left:58px;right:0;border-top:1px solid var(--btn-line)}
+.hl span{position:absolute;right:100%;top:-8px;padding-right:8px;font-size:.7rem;color:var(--muted);white-space:nowrap}
+.blk{position:absolute;left:62px;right:4px;border-left:4px solid;border-radius:10px;padding:4px 8px;box-sizing:border-box;overflow:hidden;font-size:.8rem;line-height:1.5}
+.blk small{display:inline;margin-left:12px;color:var(--muted);font-size:.72rem;white-space:nowrap}
+#flash{position:fixed;inset:0;background:#c4c9d2;opacity:0;pointer-events:none;z-index:50}
+@media (prefers-color-scheme:light){#flash{background:#8d96a6}}
+#flash.go{animation:fl 3s ease-out}
+@keyframes fl{0%,45%{opacity:1}100%{opacity:0}}
+.modal{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px;box-sizing:border-box}
+.modal.dlg{display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)}
+.mhead{display:flex;justify-content:space-between;align-items:center;max-width:760px;margin:0 auto 12px}
+.mbody{max-width:760px;margin:0 auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{font-size:.9rem;padding:8px 16px}
+svg.chart{width:100%;max-width:760px;margin:0;cursor:default}
+.chart text{font-size:11px;opacity:1}
+.chart .gl{stroke:var(--btn-line);stroke-width:1}
+.bs{fill:var(--work)}.bk{fill:var(--slack);stroke:var(--bg);stroke-width:1}
+.legend{display:flex;gap:16px;font-size:.85rem;color:var(--muted);margin:8px 0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.dot.s{background:var(--work)}.dot.k{background:var(--slack)}
+.bdy{cursor:pointer}
+#sum{font-size:.9rem;line-height:1.8}
+.box{background:var(--bg);color:var(--fg);padding:20px;border-radius:16px;width:min(88vw,320px);display:grid;gap:14px;text-align:left}
+.box label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:.95rem}
+.box select,.box input[type=number],.box input[type=time]{font:inherit;font-size:1rem;padding:8px;width:130px;background:transparent;color:var(--fg);border:1px solid var(--btn-line);border-radius:8px}
+.box .chk{justify-content:flex-start}
+.box .btns{margin:0}
+.box .note{font-size:.8rem;color:var(--muted);line-height:1.6}
+</style>
+</head>
+<body>
+<div id="ro" class="ro" hidden>別の画面で開かれているため、保存を止めています。この画面は見るだけです。</div>
+<main id="app">
+  <section class="side left" aria-label="今日の記録">
+    <div class="tools">
+      <button class="small" id="rtoggle" aria-expanded="false">表示</button>
+      <button class="small" id="histbtn">過去の勉強時間</button>
+      <button class="small" id="goalbtn">目標</button>
+    </div>
+    <div id="rec" hidden>
+      <div class="warn" id="warn" hidden></div>
+      <div class="stat"><span>最初の開始</span><b id="first">--:--</b></div>
+      <div class="stat"><span>実質始めた時間</span><b id="eff">--:--</b></div>
+      <div class="stat"><span>開始からの経過</span><b id="elapsed">0分</b></div>
+      <div class="stat" id="endrow" hidden><span>停止した時刻</span><b id="endt">--:--</b></div>
+      <div class="stat gap"><span>勉強合計時間</span><b id="studytotal">0分</b></div>
+      <div class="cap">サボった時間</div>
+      <div class="stat"><span>休憩時間</span><b id="rest">0分</b></div>
+      <div class="stat"><span>停止時間</span><b id="stop">0分</b></div>
+      <div class="stat total"><span>合計</span><b id="slack">0分</b></div>
+      <div class="cap">教科ごとの勉強時間</div>
+      <ul class="list" id="list"></ul>
+      <div class="now" id="now"></div>
+      <button class="small" id="expbtn">記録を書き出す</button>
+      <button class="small" id="gdbtn">ドライブにバックアップ</button>
+      <div class="sync" id="goalline"></div>
+      <div class="sync" id="sync"></div>
+    </div>
+  </section>
+  <section class="center">
+    <div class="bar">
+      <div class="sets">今日 <button class="step" id="sminus" aria-label="セット数を減らす">−</button><b id="sets">0</b><button class="step" id="splus" aria-label="セット数を増やす">+</button> セット</div>
+      <button class="swtoggle" id="swbtn">ストップウォッチ</button>
+      <div class="clock" id="clock">--:--</div>
+    </div>
+    <svg id="face" class="paused" viewBox="0 0 300 300" role="button" tabindex="0" aria-label="タイマー。タップで開始と一時停止">
+      <circle class="track" cx="150" cy="150" r="100"/>
+      <circle class="arc" id="arc" cx="150" cy="150" r="100" transform="translate(300 0) scale(-1 1) rotate(-90 150 150)"/>
+      <g id="dial"></g>
+      <text id="swt" class="swt" x="150" y="142" style="display:none"></text>
+      <text id="sws" class="sws" x="150" y="206" style="display:none"></text>
+    </svg>
+    <div class="btns">
+      <button id="start">スタート</button>
+      <button id="swrest" hidden>5分休憩</button>
+      <button id="skip">スキップ</button>
+      <button id="norest">ノンストップ</button>
+      <button id="reset">リセット</button>
+    </div>
+  </section>
+  <section class="side right" aria-label="教科">
+    <button class="small toggle" id="stoggle" aria-expanded="true">隠す</button>
+    <div id="subjects"><div id="sublist"></div><button class="small" id="subedit">教科を編集</button></div>
+    <button class="endbig" id="endbtn">タイマー停止</button>
+  </section>
+</main>
+
+<div class="modal" id="hist" hidden>
+  <div class="mhead"><b>過去の勉強時間</b><button id="calbtn">カレンダー</button>
+    <button id="anbtn">分析</button>
+    <button id="hclose">閉じる</button></div>
+  <div class="mbody">
+    <div class="cap2">ワンタップで追加（日付を選べます）</div>
+    <div class="airow"><input type="date" id="pdate"><button class="small" id="ptoday">今日</button><button class="small" id="pyest">昨日</button></div>
+    <div class="aibtns" id="presets"></div>
+    <div class="plg" id="presetmsg"></div>
+    <div class="plg" id="dbstat"></div>
+    <button class="small" id="dbretry">同期をやり直す</button>
+    <div class="tabs" id="tabs">
+      <button data-r="a">全て</button><button data-r="w">一週間</button><button data-r="m">一ヶ月</button><button data-r="y">1年</button>
+    </div>
+    <div id="chart"></div>
+    <div class="legend"><span><i class="dot s"></i>勉強時間</span><span><i class="dot k"></i>サボった時間</span></div>
+    <div id="dayd"></div>
+    <div id="sum"></div>
+    <div class="cap2">時間帯別の勉強時間</div>
+    <div id="hours"></div>
+    <div id="hourd"></div>
+    <div class="cap2">週の振り返り</div>
+    <div id="week"></div>
+    
+    <div class="cap2">教科バランス（直近7日）</div>
+    <div id="pie"></div>
+    <div class="cap2">停止時の理由メモ</div>
+    <div id="reasons"></div>
+  </div>
+</div>
+
+<div class="modal dlg" id="endm" hidden>
+  <div class="box">
+    <b>タイマーを停止</b>
+    <label>止めた時刻<input id="etime" type="time"></label>
+    <label>理由（任意）<input id="ereason" type="text" maxlength="20" placeholder="例: スマホ"></label>
+    <div class="note">この時刻から止まっていたものとして、サボった時間を計算し直します。止めている間は、サボった時間に入りません。</div>
+    <div class="btns"><button id="eok">停止する</button><button id="ecancel">キャンセル</button></div>
+  </div>
+</div>
+<div class="modal dlg" id="expm" hidden>
+  <div class="box wide">
+    <b>記録の書き出し</b>
+    <textarea id="exptext" readonly></textarea>
+    <div class="note">コピーして、メモなどに貼って残してください。</div>
+    <div class="note" id="bkinfo"></div>
+    <div class="btns"><button id="expcopy">コピー</button><button id="expjson">JSON</button><button id="impmode">JSONから復元</button><button id="impgo" hidden>復元する</button><button id="bkrestore" hidden>このバックアップに戻す</button><button id="expclose">閉じる</button></div>
+  </div>
+</div>
+<div class="modal dlg" id="editm" hidden>
+  <div class="box">
+    <b id="etitle">修正</b>
+    <label>分<input id="emin" type="number" inputmode="numeric" min="0" max="1440"></label>
+    <div class="btns"><button id="esave">保存</button><button id="ecan">キャンセル</button></div>
+  </div>
+</div>
+<div class="modal dlg" id="subm" hidden>
+  <div class="box">
+    <b>教科を編集</b>
+    <div class="note">標準の7教科は消せません。追加した教科は「削除」で消せます。消した教科の記録は残ります。</div>
+    <ul class="list" id="sublist2"></ul>
+    <label>新しい教科<input id="subnew" type="text" maxlength="10" placeholder="例: 物理"></label>
+    <div class="btns"><button id="subadd">追加</button><button id="subclose">閉じる</button></div>
+  </div>
+</div>
+<div class="modal" id="anm" hidden>
+  <div class="mhead"><b>分析（平日と休日）</b><button id="anclose">閉じる</button></div>
+  <div class="mbody" id="anbody"></div>
+  <div class="mbody" id="anx"></div>
+</div>
+<div class="modal" id="goalm" hidden>
+  <div class="mhead"><b>目標</b><button id="goalclose">閉じる</button></div>
+  <div class="mbody">
+    <div id="goalview"></div>
+    <div class="cap2">目標を決める（0または空欄で目標なし）</div>
+    <div id="goalform"></div>
+    <div class="btns" style="justify-content:flex-start"><button id="goalsave">保存</button></div>
+  </div>
+</div>
+<div class="modal" id="calm" hidden>
+  <div class="mhead"><b>カレンダー</b><button id="calclose">閉じる</button></div>
+  <div class="mbody" id="calbody"></div>
+</div>
+<div id="flash"></div>
+
+<script>
+(function(){
+  var DUR={work:30*60*1000,rest:5*60*1000};
+  var NAME={work:"作業",rest:"休憩"};
+  var DEF=["古文","漢文","現代文","数学","英語","世界史","政経"],SUBJ=DEF.slice();
+  var NS="http://www.w3.org/2000/svg",KEY="timer-sets",HK="timer-hist",SEEDDAY="none";
+  var C=2*Math.PI*100;
+  var mode="work",total=DUR.work,remaining=total,running=false,endAt=0,ctx=null,dialMode="";
+  var sets=0,first=0,ms={},cur="",curDay=today(),last=Date.now(),lastSave=0,listSig="";
+  var seeded=false,seeded2=false,seeded3=false,seeded4=false,restMs=0,streak=0,hist={},range="a",db=null,uid="",dbBusy=false,dbDirty=false,lastDb=0,ls0=null,stObj=null,fixed1=false,fixed2=false,fixed3=false,endedAt=0,offMs=0,hr={},midStop=0,fixed4=false,fixed5=false,fixed6=false,fixed7=false,noRest=false,noFlash=false,segCur=null,hourPx=360,lastHour=-1,fixed8=false,fixed9=false,fixed10=false,fixed11=false,fixed12=false,fixed13=false,fixed14=false,fixed15=false,fixed16=false,dbStatus="接続中…",dbTry=0,syncAt=0,syncErr=false,gdAt=0,gdErr=false,gdMsg="",gdBusy=false,forceHist=false,impArm=false;
+  var $=function(id){return document.getElementById(id)};
+  var arc=$("arc"),face=$("face");
+  arc.style.strokeDasharray=C;
+
+  var CORR={"2026-11-1":{"s":25685249,"k":7808923,"m":{"古文":6182898,"漢文":1500000,"現代文":2100000,"数学":5045385,"英語":3272990,"世界史":7580447,"未選択":3529}}};
+  function today(){return dkey(new Date());}
+  function dkey(d){return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+  function pad(n){return String(n).padStart(2,"0");}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  function hm(t){var d=new Date(t);return pad(d.getHours())+":"+pad(d.getMinutes());}
+  function dur(x){
+    var m=Math.floor(Math.max(0,x)/60000),h=Math.floor(m/60);
+    return h>0?h+"時間"+pad(m%60)+"分":m+"分";
+  }
+  function stats(now){
+    var study=0,k;
+    for(k in ms)study+=ms[k];
+    var endT=endedAt||now,past=first?Math.max(0,endT-first-offMs):0;
+    var stop=Math.max(0,past-study-restMs);
+    return {past:past,study:study,stop:stop,slack:restMs+stop};
+  }
+  function load(){
+    var v=null;
+    try{v=JSON.parse(localStorage.getItem(KEY)||"null");}catch(e){}
+    try{hist=JSON.parse(localStorage.getItem(HK)||"{}")||{};}catch(e){hist={};}
+    applyCorr();
+    mergeAllSg();
+    ls0=v;cur=(v&&v.cur)||"";if(v&&v.day===today())hr=v.hr||{};
+    if(v&&v.fx4)fixed4=true;
+    if(v&&v.fx5)fixed5=true;
+    if(v&&v.fx6)fixed6=true;
+    if(v&&v.fx7)fixed7=true;
+    if(v&&v.nr)noRest=true;
+    if(v&&v.fx8)fixed8=true;
+    if(v&&v.fx9)fixed9=true;
+    if(v&&v.fx13)fixed13=true;
+    if(v&&v.fx14)fixed14=true;
+    if(v&&v.fx15)fixed15=true;
+    if(v&&v.fx16)fixed16=true;
+    if(v&&v.sw)sw=true;
+    if(v&&v.day===today())swRun=v.sr||0;
+    if(v&&v.fx10)fixed10=true;
+    if(v&&v.fx11)fixed11=true;
+    if(v&&v.fx12)fixed12=true;
+    if(v&&v.day===today()){
+      sets=v.n||0;first=v.first||0;ms=v.ms||{};restMs=v.rest||0;streak=v.sk||0;
+      fixed1=!!v.fixed1;fixed2=!!v.fixed2;fixed3=!!v.fixed3;endedAt=v.ended||0;offMs=v.off||0;seeded=!!v.seeded;seeded2=!!v.seeded2;seeded3=!!v.seeded3;seeded4=!!v.seeded4;
+      if(v.mode==="rest"||v.mode==="work"){mode=v.mode;total=DUR[mode];remaining=v.rem>0?v.rem:total;}
+      if(v.run&&v.endAt){running=true;endAt=v.endAt;last=v.t||Date.now();remaining=endAt-last;}
+    }else{sets=0;first=0;ms={};restMs=0;streak=0;endedAt=0;offMs=0;hr={};}
+    segCur={k:kindNow(),s:(v&&v.t)||Date.now()};
+    applyFix();
+    if(today()===SEEDDAY){
+      if(!seeded2){seeded2=true;if(restMs<15*60000)restMs=15*60000;}
+      if(!seeded){
+        seeded=true;
+        ms["数学"]=(ms["数学"]||0)+55*60000;
+        ms["古文"]=(ms["古文"]||0)+25*60000;
+        var t10=new Date(2026,10,1,10,0,0).getTime();
+        if(!first||first>t10)first=t10;
+      }
+      if(!seeded3){
+        seeded3=true;
+        ms["英語"]=(ms["英語"]||0)+15*60000;
+        ms["世界史"]=(ms["世界史"]||0)+22*60000;
+        restMs=Math.max(0,restMs-37*60000);
+      }
+      if(!seeded4){
+        seeded4=true;
+        restMs+=15*60000;
+      }
+    }
+    save();
+  }
+  function save(p){
+    if(readOnly)return;
+    var now=Date.now();lastSave=now;
+    stObj={day:today(),ts:now,n:sets,first:first,ms:ms,cur:cur,fixed1:fixed1,fixed2:fixed2,fixed3:fixed3,ended:endedAt,off:offMs,seeded:seeded,seeded2:seeded2,seeded3:seeded3,seeded4:seeded4,rest:restMs,sk:streak,run:running?1:0,mode:mode,endAt:endAt,rem:remaining,t:last,hr:hr,fx4:fixed4,fx5:fixed5,fx6:fixed6,fx7:fixed7,nr:noRest,fx8:fixed8,fx9:fixed9,fx10:fixed10,fx11:fixed11,fx12:fixed12,fx13:fixed13,fx14:fixed14,fx15:fixed15,fx16:fixed16,sw:sw?1:0,sr:swRun};
+    try{localStorage.setItem(KEY,JSON.stringify(stObj));}catch(e){}
+    var s=stats(now);
+    var oldH=hist[today()],fh=forceHist;forceHist=false;
+    if((first||s.study>0)&&(!oldH||fh||s.study>=oldH.s*0.5))hist[today()]=Object.assign({u:now,s:s.study,k:s.slack,m:Object.assign({},ms),hr:Object.assign({},hr)},oldH&&oldH.r?{r:oldH.r}:{},oldH&&oldH.e?{e:oldH.e}:{},oldH&&oldH.sg?{sg:oldH.sg}:{});
+    dirtyYears[today()]=true;
+    try{localStorage.setItem(HK,JSON.stringify(hist));}catch(e){}
+    dbDirty=true;
+    if(!p||now-lastDb>=6000){lastDb=now;dbFlush();}
+  }
+  function account(now){
+    var t=last,crossed=false;
+    last=now;
+    if(!running||now<=t)return false;
+    while(t<now){
+      var segEnd=Math.min(now,endAt),step=segEnd-t;
+      if(step>0){
+        if(mode==="work"){var k=cur||"未選択";ms[k]=(ms[k]||0)+step;if(cur)streak+=step;addHr(t,segEnd);if(sw)swRun+=step;}
+        else restMs+=step;
+      }
+      t=segEnd;
+      if(t<endAt)break;
+      if(mode==="work")sets++;
+      if(mode==="work"&&noRest){noRest=false;noFlash=true;total=DUR.work;endAt=t+total;crossed=true;}
+      else{mode=mode==="work"?"rest":"work";total=DUR[mode];endAt=t+total;crossed=true;if(sw&&mode==="work"){endAt=t+SWFAR;swRun=0;}}
+      setSeg(t);
+    }
+    remaining=endAt-now;
+    return crossed;
+  }
+  function dbInit(n){
+    n=n||0;
+    if(!(window.claude&&window.claude.use)){
+      if(n<20){setTimeout(function(){dbInit(n+1);},500);return;}
+      dbStatus="未接続（この画面ではクラウド保存を使えません）";return;
+    }
+    dbStatus="接続中…";
+    Promise.all([window.claude.use("db"),window.claude.use("user")]).then(function(r){
+      if(!r[0]||!r[1]){
+        dbStatus="未接続（保存先の許可がありません）";
+        if(dbTry++<5)setTimeout(function(){dbInit(0);},20000);
+        return;
+      }
+      return r[1].id().then(function(id){uid=id;db=r[0];dbStatus="接続済み・読み込み中…";return dbRead();});
+    }).catch(function(e){dbStatus="接続エラー: "+((e&&(e.code||e.message))||"不明");});
+  }
+  function col(){return db.collection("data/users/"+uid);}
+  function dbRead(){
+    var ys=[];
+    for(var y=2026;y<=new Date().getFullYear();y++)ys.push(y);
+    return Promise.all([col().doc("state").get(),col().doc("hist").get(),col().doc("backup").get()].concat(ys.map(function(y){return col().doc("h"+y).get();}))).then(function(r){
+      var ds=null,dh={},k;
+      try{if(r[0].exists)ds=JSON.parse(r[0].data().j);}catch(e){}
+      try{if(r[1].exists)dh=JSON.parse(r[1].data().j)||{};}catch(e){}
+      for(k in dh)if(!hist[k]||(dh[k].u||0)>(hist[k].u||0))hist[k]=dh[k];
+      try{if(r[2].exists){var bd=JSON.parse(r[2].data().j)||{};for(k in bd)if(!bkMap[k]||bd[k].ts>bkMap[k].ts)bkMap[k]=bd[k];}}catch(e){}
+      var rsg=null;
+      for(var i=3;i<r.length;i++){try{if(r[i].exists){var yh=JSON.parse(r[i].data().j)||{};if(yh[today()]&&yh[today()].sg&&(!hist[today()]||!hist[today()].sg))rsg=yh[today()].sg;for(k in yh)if(!hist[k]||(yh[k].u||0)>(hist[k].u||0))hist[k]=yh[k];}}catch(e){}}
+      if(ds&&ds.day===today()&&(!ls0||ls0.day!==today()||(ds.ts||0)>(ls0.ts||0)))adopt(ds);
+      if(rsg)hist[today()]=Object.assign({s:0,k:0,m:{},hr:{}},hist[today()]||{},{sg:rsg});
+      applyCorr();
+      mergeAllSg();
+      dbStatus="読み込み済み（記録 "+Object.keys(hist).length+"日分）";
+      dbDirty=true;dbFlush();
+    }).then(function(){return col().doc("subjects").get();}).then(function(s){
+      var o=(s&&s.exists)?(JSON.parse(s.data().j)||{}):{ts:0};
+      if((o.ts||0)>subjTs())applySubjects(o);
+      else if(subjTs()>(o.ts||0))col().doc("subjects").set({j:localStorage.getItem("timer-subj")||"{}"}).catch(function(){});
+    }).catch(function(e){dbStatus="読み込みエラー: "+((e&&(e.code||e.message))||"不明");});
+  }
+  function adopt(v){
+    sets=v.n||0;first=v.first||0;ms=v.ms||{};restMs=v.rest||0;streak=v.sk||0;cur=v.cur||cur;fixed13=!!v.fx13;fixed14=!!v.fx14;fixed15=!!v.fx15;fixed16=!!v.fx16;sw=!!v.sw;swRun=v.sr||0;fixed1=!!v.fixed1;fixed2=!!v.fixed2;fixed3=!!v.fixed3;endedAt=v.ended||0;offMs=v.off||0;
+    mode=v.mode==="rest"?"rest":"work";total=DUR[mode];remaining=v.rem>0?v.rem:total;
+    running=false;last=Date.now();
+    if(v.run&&v.endAt){running=true;endAt=v.endAt;last=v.t||Date.now();remaining=endAt-last;}
+    applyFix();account(Date.now());save();render();
+  }
+  function applyFix(){applyFix1();applyFix2();applyFix3();applyFix4();applyFix5();applyFix6();applyFix7();applyFix8();applyFix11();applyFix13();applyFix9();applyFix14();applyFix15();applyFix16();applyFix17();}
+  function applyFix7(){
+    if(fixed7||today()!=="2026-11-2")return;
+    fixed7=true;
+    running=false;endedAt=0;restMs=0;
+    offMs=569*60000;
+    ms={"古文":41*60000,"数学":116*60000,"英語":44*60000};
+    logEdit("自動修正: 18:00再開、数学1時間56分・英語44分を反映");
+    save();
+  }
+  function applyFix6(){
+    if(fixed6||today()!=="2026-11-2")return;
+    fixed6=true;
+    running=false;endedAt=0;restMs=0;
+    offMs=569*60000;
+    ms={"古文":41*60000,"数学":116*60000,"英語":44*60000};
+    logEdit("自動修正: 18:00再開、数学1時間56分・英語44分を反映");
+    save();
+  }
+  function applyFix5(){
+    if(fixed5||today()!=="2026-11-2")return;
+    fixed5=true;
+    offMs=13*60000;
+    logEdit("自動修正: 今日の停止時間を調整");
+    save();
+  }
+  function applyFix4(){
+    if(fixed4||today()!=="2026-11-2")return;
+    fixed4=true;
+    var D=function(hh,mm){return new Date(2026,10,2,hh,mm,0,0).getTime();};
+    first=D(7,50);endedAt=D(8,44);
+    running=false;mode="work";total=DUR.work;remaining=total;
+    offMs=0;restMs=0;
+    ms={"古文":41*60000};
+    var k=(endedAt-first)-41*60000;
+    var o=hist[today()]||{};
+    hist[today()]=Object.assign({},o,{s:41*60000,k:k,m:{"古文":41*60000},u:Date.now()});
+    dirtyYears[today()]=true;
+    logEdit("自動修正: 今日の記録を設定");
+    save();
+  }
+  function applyFix3(){
+    if(fixed3||today()!=="2026-11-1")return;
+    fixed3=true;
+    running=false;
+    endedAt=1793526180000;
+    save();
+  }
+  function applyFix2(){
+    if(fixed2||today()!=="2026-11-1")return;
+    fixed2=true;
+    var g=Math.min(25*60000,ms["政経"]||0);
+    if(g>0){ms["政経"]-=g;if(ms["政経"]<=0)delete ms["政経"];ms["英語"]=(ms["英語"]||0)+g;}
+    save();
+  }
+  function applyFix1(){
+    if(fixed1||today()!=="2026-11-1")return;
+    fixed1=true;
+    ms={"古文":55*60000,"漢文":25*60000,"現代文":35*60000,"数学":55*60000,"英語":15*60000,"世界史":65*60000,"政経":25*60000};
+    save();
+  }
+  function unionR(a,b){
+    var out=[],seen={},arr=(a||[]).concat(b||[]),i;
+    arr.forEach(function(x){var key=x.t+"|"+x.x;if(!seen[key]){seen[key]=1;out.push(x);}});
+    return out;
+  }
+  function flushHist(){
+    var p=Promise.resolve();
+    Object.keys(dirtyYears).forEach(function(day){
+      p=p.then(function(){return col().doc("h"+day.split("-")[0]).get();}).then(function(d){
+        var rem={},k,y=day.split("-")[0],sub={};
+        try{if(d&&d.exists)rem=JSON.parse(d.data().j)||{};}catch(e){}
+        var lo=hist[day];
+        if(lo){
+          var re=rem[day];
+          if(re&&re.r&&re.r.length)lo=Object.assign({},lo,{r:unionR(lo.r,re.r)});
+          if(re&&re.sg&&!lo.sg&&!lo.pr)lo=Object.assign({},lo,{sg:re.sg});
+          if(!(day!==today()&&re&&(re.u||0)>=(lo.u||0)&&!(lo.pr&&!re.pr)))rem[day]=lo;
+        }
+        for(k in rem)if(k.split("-")[0]===y)sub[k]=rem[k];
+        return col().doc("h"+y).set({j:JSON.stringify(sub)});
+      }).then(function(){delete dirtyYears[day];});
+    });
+    return p;
+  }
+  function dbFlush(){
+    if(readOnly||!db||dbBusy||!dbDirty||!stObj)return;
+    dbBusy=true;dbDirty=false;
+    var sj=JSON.stringify(stObj),hj=JSON.stringify(hist),ts=stObj.ts;
+    col().doc("state").set({j:sj,ts:ts}).then(flushHist).then(function(){if(!bkDirty)return;bkDirty=false;return col().doc("backup").set({j:JSON.stringify(bkMap)});}).then(function(){syncAt=Date.now();syncErr=false;}).catch(function(){dbDirty=true;bkDirty=true;syncErr=true;}).then(function(){dbBusy=false;});
+  }
+  function el(tag,attrs){
+    var e=document.createElementNS(NS,tag);
+    for(var k in attrs)e.setAttribute(k,attrs[k]);
+    return e;
+  }
+  function drawDial(){
+    var g=$("dial");g.textContent="";
+    var mins=total/60000,step=mode==="work"?5:1;
+    for(var k=1;k<=mins;k++){
+      var a=(1-k/mins)*2*Math.PI,s=Math.sin(a),c=-Math.cos(a),major=k%step===0;
+      var r2=major?120:117;
+      g.appendChild(el("line",{x1:150+112*s,y1:150+112*c,x2:150+r2*s,y2:150+r2*c,"class":major?"tick major":"tick"}));
+      if(major){
+        var t=el("text",{x:150+131*s,y:150+131*c});
+        t.textContent=k;
+        g.appendChild(t);
+      }
+    }
+    dialMode=mode;
+  }
+  function beep(){
+    try{
+      if(!ctx)return;
+      [0,0.25].forEach(function(d){
+        var o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+d;
+        o.frequency.value=880;o.connect(g);g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.2,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.2);
+        o.start(t);o.stop(t+0.2);
+      });
+    }catch(e){}
+  }
+  function flash(){
+    var f=$("flash");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");
+  }
+  function render(){
+    if(dialMode!==mode)drawDial();
+    $("app").style.setProperty("--accent",mode==="work"?"var(--work)":"var(--rest)");
+    var frac=Math.max(0,remaining)/total;
+    if(sw&&mode==="work")frac=Math.max(0,1-swRun/DUR.work);
+    arc.style.strokeDashoffset=C*(1-frac);
+    face.classList.toggle("paused",!running);
+    face.setAttribute("aria-label",NAME[mode]+" 残り"+Math.ceil(Math.max(0,remaining)/60000)+"分。タップで開始と一時停止");
+    $("start").textContent=running?"一時停止":"スタート";
+    $("skip").textContent=mode==="rest"?"休憩をスキップ":"スキップ";
+    $("norest").textContent=noRest?"ノンストップ中":"ノンストップ";
+    $("norest").hidden=mode!=="work"||sw;
+    $("skip").hidden=sw;
+    $("swrest").hidden=!sw;
+    $("swrest").disabled=!(sw&&running&&mode==="work"&&swRun>=DUR.work);
+    $("swbtn").classList.toggle("on",sw);
+    var swt=$("swt"),sws=$("sws");
+    swt.style.display=sws.style.display=sw?"":"none";
+    arc.style.display=$("dial").style.display=face.querySelector(".track").style.display=sw?"none":"";
+    if(sw){
+      if(mode==="work"){swt.textContent=fmtHM(swRun);sws.textContent="";}
+      else{swt.textContent=Math.ceil(Math.max(0,remaining)/60000)+"分";sws.textContent="休憩中";}
+    }
+    $("sets").textContent=sets;
+    var sy=$("sync");if(sy)sy.textContent=syncText();
+    var gl=$("goalline");if(gl)gl.textContent=goalLine();
+    var ds=$("dbstat");if(ds)ds.textContent="クラウド同期: "+dbStatus;
+    var now=Date.now(),s=stats(now),k,studyMin=0;
+    $("clock").textContent=hm(now);
+    $("first").textContent=first?hm(first):"--:--";
+    $("eff").textContent=first?hm((endedAt||now)-s.study):"--:--";
+    $("elapsed").textContent=dur(s.past);
+    checkInv(s);
+    $("endrow").hidden=!endedAt;
+    $("endt").textContent=endedAt?hm(endedAt):"--:--";
+    $("endbtn").textContent=endedAt?"再開":"タイマー停止";
+    for(k in ms)studyMin+=Math.floor(ms[k]/60000);
+    $("studytotal").textContent=dur(studyMin*60000);
+    var rm=Math.floor(restMs/60000),sm=Math.floor(s.stop/60000);
+    $("rest").textContent=dur(rm*60000);
+    $("stop").textContent=dur(sm*60000);
+    $("slack").textContent=dur((rm+sm)*60000);
+    var names=allNames().filter(function(n){return (ms[n]||0)>=1000;});
+    names.sort(function(a,b){return ms[b]-ms[a];});
+    var html=names.length?names.map(function(n){
+      return "<li class=\"ed\" data-n=\""+esc(n)+"\"><span>"+esc(n)+"</span><b>"+dur(ms[n])+"</b></li>";
+    }).join(""):"<li class=\"none\">まだ記録がありません</li>";
+    if(html!==listSig){listSig=html;$("list").innerHTML=html;}
+    $("now").textContent=cur?cur+"　"+dur(streak):"";
+    var bs=document.querySelectorAll(".subj");
+    for(var i=0;i<bs.length;i++)bs[i].classList.toggle("on",bs[i].textContent===cur);
+    document.title=NAME[mode]+(cur&&mode==="work"?" "+cur:"")+" – タイマー";
+  }
+  function switchMode(){
+    noRest=false;
+    mode=mode==="work"?"rest":"work";
+    total=DUR[mode];remaining=total;
+    if(running)endAt=Date.now()+total;
+    render();
+  }
+  function toggle(){
+    if(!ctx){try{ctx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
+    if(ctx&&ctx.state==="suspended"){try{ctx.resume();}catch(e){}}
+    var now=Date.now();
+    account(now);
+    if(!running)askNotif();
+    running=!running;
+    if(running){endAt=(sw&&mode==="work")?now+SWFAR:now+remaining;if(!first)first=now;if(endedAt){offMs+=now-endedAt;endedAt=0;}}
+    setSeg(now);save();render();
+  }
+  function pick(n){account(Date.now());if(n!==cur)streak=0;cur=n;setSeg(Date.now());save();render();}
+  function tick(){
+    var now=Date.now();
+    if(running&&curDay!==today()){midStop=midnightOf(now);account(midStop);running=false;endedAt=midStop;setSeg(midStop);}
+    var crossed=account(now);
+    if(today()!==curDay){
+      var s0=stats(now);hist[curDay]=Object.assign({s:s0.study,k:s0.slack,m:Object.assign({},ms),hr:Object.assign({},hr)},hist[curDay]&&hist[curDay].r?{r:hist[curDay].r}:{},midStop?{e:midStop}:{},hist[curDay]&&hist[curDay].sg?{sg:hist[curDay].sg}:{});dirtyYears[curDay]=true;
+      curDay=today();sets=0;ms={};restMs=0;streak=0;endedAt=0;offMs=0;hr={};midStop=0;mode="work";total=DUR.work;remaining=total;noRest=false;swRun=0;first=running?now:0;
+    }
+    if(crossed){beep();if(!noFlash)flash();noFlash=false;notify();}
+    if(now-lastSave>=1000)save(true);
+    makeBackup();
+    render();
+  }
+  function drawChart(r){
+    range=r;
+    $("dayd").innerHTML="";
+    
+    var tabs=$("tabs").children;
+    for(var q=0;q<tabs.length;q++)tabs[q].classList.toggle("on",tabs[q].getAttribute("data-r")===r);
+    var rows=[],i,d,key,h,n;
+    if(r==="y"){
+      for(i=11;i>=0;i--){
+        d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);
+        rows.push({l:(d.getMonth()+1)+"月",p:d.getFullYear()+"-"+(d.getMonth()+1)+"-",s:0,k:0});
+      }
+      for(key in hist){rows.forEach(function(w){if(key.indexOf(w.p)===0){w.s+=hist[key].s;w.k+=hist[key].k;}});}
+    }else{
+      n=r==="w"?7:r==="m"?30:1;
+      if(r==="a"){
+        var min=null;
+        for(key in hist){var p=key.split("-"),t=new Date(+p[0],+p[1]-1,+p[2]);if(!min||t<min)min=t;}
+        if(min)n=Math.round((new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())-min)/86400000)+1;
+      }
+      for(i=n-1;i>=0;i--){
+        d=new Date();d.setDate(d.getDate()-i);
+        h=hist[dkey(d)]||{s:0,k:0};
+        rows.push({l:(d.getMonth()+1)+"/"+d.getDate(),s:h.s,k:h.k,key:dkey(d)});
+      }
+    }
+    n=rows.length;
+    var mx=3600000,sumS=0,sumK=0,act=0;
+    rows.forEach(function(x){mx=Math.max(mx,Math.ceil((x.s+x.k)/3600000)*3600000);sumS+=x.s;sumK+=x.k;if(x.s>0)act++;});
+    var W=640,H=250,L=56,T=10,B=26,pw=W-L-8,ph=H-T-B,bw=pw/n,g="",ls=Math.ceil(n/7);
+    [0,0.5,1].forEach(function(f){
+      var y=T+ph*(1-f);
+      g+='<line class="gl" x1="'+L+'" x2="'+(W-8)+'" y1="'+y+'" y2="'+y+'"/><text x="'+(L-6)+'" y="'+y+'" style="text-anchor:end">'+Number((mx*f/3600000).toFixed(1))+'時間</text>';
+    });
+    rows.forEach(function(x,j){
+      var bx=L+j*bw+bw*0.25,w=bw*0.5,hs=x.s/mx*ph,hk=x.k/mx*ph;
+      g+='<g class="bdy" data-d="'+(x.key||"")+'"><rect class="bs" x="'+bx+'" y="'+(T+ph-hs)+'" width="'+w+'" height="'+hs+'"/><rect class="bk" x="'+bx+'" y="'+(T+ph-hk)+'" width="'+w+'" height="'+hk+'"/></g>';
+      if(j%ls===0||j===n-1&&ls===1)g+='<text x="'+(bx+w/2)+'" y="'+(H-10)+'">'+x.l+'</text>';
+    });
+    $("chart").innerHTML='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="勉強時間とサボった時間の棒グラフ">'+g+'</svg>';
+    drawPie();
+    drawReasons(r);
+    drawHours(r);
+    showHour(lastHour>=0?lastHour:new Date().getHours());
+    drawWeek();
+    var unit=r==="y"?"1か月":"1日";
+    $("sum").innerHTML="合計　勉強 "+dur(sumS)+"　サボった "+dur(sumK)+"<br>"+unit+"平均（勉強した日だけ）　勉強 "+dur(act?sumS/act:0)+"　サボった "+dur(act?sumK/act:0);
+  }
+  function drawPie(){
+    var P=["#4f8cff","#38bdf8","#34d399","#fbbf24","#f472b6","#a78bfa","#fb923c"],sub={},tot=0,i,d,x,k;
+    for(i=0;i<7;i++){
+      d=new Date();d.setDate(d.getDate()-i);x=hist[dkey(d)];
+      if(x&&x.m)for(k in x.m){sub[k]=(sub[k]||0)+x.m[k];tot+=x.m[k];}
+    }
+    var names=Object.keys(sub).filter(function(n){return sub[n]>0;}).sort(function(a,b){return sub[b]-sub[a];});
+    if(!tot||!names.length){$("pie").innerHTML='<div class="plg">まだ記録がありません</div>';return;}
+    var R=40,L2=2*Math.PI*R,off=0,sv="",lg="";
+    names.forEach(function(n){
+      var f=sub[n]/tot,col=n==="未選択"?"#8da0bd":P[SUBJ.indexOf(n)%7];
+      sv+='<circle cx="60" cy="60" r="'+R+'" style="stroke:'+col+';stroke-width:24" stroke-dasharray="'+(f*L2)+' '+L2+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 60 60)"/>';
+      off+=f*L2;
+      lg+='<div><i class="dot" style="background:'+col+'"></i>'+esc(n)+'　'+Math.round(f*100)+'%　'+dur(sub[n])+'</div>';
+    });
+    $("pie").innerHTML='<div class="pieW"><svg class="pie" viewBox="0 0 120 120" role="img" aria-label="教科ごとの割合">'+sv+'</svg><div class="plg">'+lg+'</div></div>';
+  }
+  function kd(k){var p=k.split("-");return new Date(+p[0],+p[1]-1,+p[2]).getTime();}
+  function buildExportText(){
+    var s=stats(Date.now()),L=[];
+    L.push("[今日 "+today()+"]");
+    L.push("最初の開始,"+(first?hm(first):""));
+    L.push("勉強合計(分),"+Math.floor(s.study/60000));
+    L.push("休憩時間(分),"+Math.floor(restMs/60000));
+    L.push("停止時間(分),"+Math.floor(s.stop/60000));
+    L.push("セット,"+sets);
+    L.push("教科,分");
+    allNames().forEach(function(n){if(ms[n]>0)L.push(n+","+Math.floor(ms[n]/60000));});
+    L.push("","[毎日の記録]","日付,勉強(分),サボった(分)");
+    Object.keys(hist).sort(function(a,b){return kd(a)-kd(b);}).forEach(function(k){
+      L.push(k+","+Math.round(hist[k].s/60000)+","+Math.round(hist[k].k/60000));
+    });
+    L.push("","[日ごとの教科別(分)]","日付,教科,分");
+    Object.keys(hist).sort(function(a,b){return kd(a)-kd(b);}).forEach(function(k){
+      var m=hist[k].m||{};
+      Object.keys(m).forEach(function(n){L.push(k+","+n+","+Math.round(m[n]/60000));});
+    });
+    return L.join("\n");
+  }
+  function exportText(){
+    $("exptext").value=buildExportText();
+    $("exptext").readOnly=true;
+    $("impgo").hidden=true;
+    showBkInfo();
+    $("expm").hidden=false;
+  }
+  function buildJson(){
+    return JSON.stringify({v:1,at:Date.now(),hist:hist,state:stObj,subjects:{list:customList()}});
+  }
+  function importJson(btn){
+    var o=null,k;
+    try{o=JSON.parse($("exptext").value);}catch(e){}
+    if(!o||o.v!==1||!o.hist||typeof o.hist!=="object"){$("bkinfo").textContent="JSONの形式が正しくありません。";return;}
+    if(!impArm){impArm=true;btn.textContent="もう一度押すと復元します";$("bkinfo").textContent="復元すると、同じ日の記録はJSONの内容に置き換わります。";return;}
+    for(k in o.hist){hist[k]=o.hist[k];dirtyYears[k]=true;}
+    if(o.subjects&&o.subjects.list)saveSubj(o.subjects.list.filter(function(n){return typeof n==="string"&&n&&DEF.indexOf(n)<0&&n!=="未選択";}));
+    if(o.state&&o.state.day===today()){var st=JSON.parse(JSON.stringify(o.state));st.run=0;st.ts=Date.now();adopt(st);}
+    impArm=false;save();render();
+    $("expm").hidden=true;
+  }
+  function copyText(){
+    var t=$("exptext");
+    t.select();
+    try{if(navigator.clipboard)navigator.clipboard.writeText(t.value).catch(function(){document.execCommand("copy");});else document.execCommand("copy");}catch(e){}
+  }
+  var editN="";
+  function openEdit(n){
+    editN=n;
+    $("etitle").textContent=n+"の勉強時間（分）";
+    $("emin").value=Math.floor((ms[n]||0)/60000);
+    $("editm").hidden=false;
+  }
+  function saveEdit(){
+    var m=Math.floor(+$("emin").value);
+    if(!(m>=0))return;
+    account(Date.now());
+    if(m>0)ms[editN]=m*60000;else delete ms[editN];
+    logEdit("修正: "+editN+" "+m+"分");
+    forceHist=true;
+    save();render();
+    $("editm").hidden=true;
+  }
+  function isApp(){return (window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;}
+  function askNotif(){
+    if(isApp()&&"Notification" in window&&Notification.permission==="default"){try{Notification.requestPermission();}catch(e){}}
+  }
+  function notify(){
+    if(!isApp()||!("Notification" in window)||Notification.permission!=="granted")return;
+    var t=mode==="rest"?"休憩 5分":"作業 30分";
+    var b=mode==="rest"?"作業おつかれさま。休憩に入ります。":"休憩おわり。次の30分を始めましょう。";
+    try{
+      if(navigator.serviceWorker&&navigator.serviceWorker.ready)navigator.serviceWorker.ready.then(function(r){r.showNotification(t,{body:b,tag:"timer"});}).catch(function(){});
+      else new Notification(t,{body:b});
+    }catch(e){}
+  }
+  var bkMap={},lastBk=0,bkDirty=false,bkArm=false,dirtyYears={};
+  function loadBk(){try{bkMap=JSON.parse(localStorage.getItem("timer-bk")||"{}")||{};}catch(e){bkMap={};}}
+  function makeBackup(){
+    var now=Date.now();
+    if(!stObj||now-lastBk<60000)return;
+    var s=stats(now),prev=bkMap[today()];
+    if(prev&&s.study<prev.s*0.5)return;
+    lastBk=now;
+    bkMap[today()]={ts:now,s:s.study,st:JSON.parse(JSON.stringify(stObj))};
+    var ks=Object.keys(bkMap).sort(function(a,b){return kd(a)-kd(b);});
+    while(ks.length>14)delete bkMap[ks.shift()];
+    try{localStorage.setItem("timer-bk",JSON.stringify(bkMap));}catch(e){}
+    bkDirty=true;dbDirty=true;
+  }
+  function showBkInfo(){
+    var o=bkMap[today()],b=$("bkrestore");
+    bkArm=false;
+    if(!o){$("bkinfo").textContent="今日の自動バックアップは、まだありません。1分ごとに自動で作られます。";b.hidden=true;return;}
+    $("bkinfo").textContent="自動バックアップ: "+hm(o.ts)+"時点（勉強 "+dur(o.s)+"）。1分ごとに自動で更新されます。";
+    b.hidden=false;b.textContent="このバックアップに戻す";
+  }
+  function restoreBk(){
+    var o=bkMap[today()];
+    if(!o)return;
+    if(!bkArm){bkArm=true;$("bkrestore").textContent="もう一度押すと戻します";return;}
+    var st=JSON.parse(JSON.stringify(o.st));
+    st.run=0;st.ts=Date.now();
+    adopt(st);
+    $("expm").hidden=true;
+  }
+  function allNames(){
+    var a=SUBJ.slice();
+    Object.keys(ms).forEach(function(k){if(a.indexOf(k)<0)a.push(k);});
+    return a;
+  }
+  function subjTs(){try{return (JSON.parse(localStorage.getItem("timer-subj")||"null")||{}).ts||0;}catch(e){return 0;}}
+  function renderSubjects(){
+    var box=$("sublist");box.textContent="";
+    SUBJ.forEach(function(n){
+      var b=document.createElement("button");
+      b.className="subj";b.textContent=n;
+      b.onclick=function(){pick(n);};
+      box.appendChild(b);
+    });
+  }
+  function applySubjects(o){
+    if(o.goals&&typeof o.goals==="object")goals=o.goals;
+    var list=(o.list||[]).filter(function(n){return typeof n==="string"&&n&&n!=="未選択"&&DEF.indexOf(n)<0&&n.indexOf("塾　")!==0;});
+    SUBJ.length=0;
+    DEF.forEach(function(n){SUBJ.push(n);});
+    list.forEach(function(n){if(SUBJ.indexOf(n)<0)SUBJ.push(n);});
+    try{localStorage.setItem("timer-subj",JSON.stringify({list:list,ts:o.ts||0,goals:goals}));}catch(e){}
+    renderSubjects();
+  }
+  function loadSubj(){
+    var o=null;
+    try{o=JSON.parse(localStorage.getItem("timer-subj")||"null");}catch(e){}
+    applySubjects(o||{list:[],ts:0});
+  }
+  function customList(){return SUBJ.filter(function(n){return DEF.indexOf(n)<0;});}
+  function saveSubj(list){
+    var o={list:list,ts:Date.now(),goals:goals};
+    applySubjects(o);
+    if(db&&uid){try{col().doc("subjects").set({j:JSON.stringify(o)}).catch(function(){});}catch(e){}}
+  }
+  function renderSubEdit(){
+    var ul=$("sublist2");ul.textContent="";
+    SUBJ.forEach(function(n){
+      var li=document.createElement("li"),s=document.createElement("span"),b;
+      s.textContent=n;
+      if(DEF.indexOf(n)>=0){b=document.createElement("b");b.textContent="標準";}
+      else{b=document.createElement("button");b.className="small";b.textContent="削除";b.setAttribute("data-d",n);}
+      li.appendChild(s);li.appendChild(b);ul.appendChild(li);
+    });
+  }
+  function addReason(t,x){
+    var k=today(),o=hist[k]||{s:0,k:0,m:{}};
+    o.r=(o.r||[]).concat([{t:t,x:x}]);
+    hist[k]=o;
+    save();
+  }
+  function drawReasons(r){
+    var now=Date.now(),cut=0,items=[],cnt={},k,j;
+    if(r==="w")cut=now-7*86400000;
+    else if(r==="m")cut=now-30*86400000;
+    else if(r==="y")cut=now-365*86400000;
+    for(k in hist){
+      var rs=hist[k]&&hist[k].r;
+      if(!rs)continue;
+      for(j=0;j<rs.length;j++){
+        if(rs[j].t<cut)continue;
+        items.push(rs[j]);
+        cnt[rs[j].x]=(cnt[rs[j].x]||0)+1;
+      }
+    }
+    if(!items.length){$("reasons").innerHTML='<div class="plg">まだ理由メモはありません</div>';return;}
+    var names=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a];});
+    items.sort(function(a,b){return b.t-a.t;});
+    var head='<div class="plg">'+names.map(function(n){return esc(n)+'　'+cnt[n]+'回';}).join('<br>')+'</div>';
+    var lst='<ul class="list">'+items.slice(0,30).map(function(it){var d=new Date(it.t);return '<li><span>'+(d.getMonth()+1)+'/'+d.getDate()+' '+hm(it.t)+'</span><b>'+esc(it.x)+'</b></li>';}).join('')+'</ul>';
+    $("reasons").innerHTML=head+lst;
+  }
+  function midnightOf(ts){var d=new Date(ts);d.setHours(0,0,0,0);return d.getTime();}
+  function addHr(a,b){
+    while(a<b){
+      var d=new Date(a),nxt=new Date(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours()+1,0,0,0).getTime();
+      var e=Math.min(b,nxt),h0=d.getHours();
+      hr[h0]=(hr[h0]||0)+(e-a);
+      a=e;
+    }
+  }
+  function rangeCut(r){
+    var now=Date.now();
+    if(r==="w")return midnightOf(now-6*86400000);
+    if(r==="m")return midnightOf(now-29*86400000);
+    if(r==="y")return midnightOf(now-364*86400000);
+    return 0;
+  }
+  function drawHours(r){
+    var cut=rangeCut(r),H24=[],i,k,q;
+    for(i=0;i<24;i++)H24.push(0);
+    for(k in hist){
+      if(kd(k)<cut)continue;
+      q=hist[k]&&hist[k].hr;
+      if(!q)continue;
+      for(i=0;i<24;i++)H24[i]+=q[i]||0;
+    }
+    var mx=Math.max.apply(null,H24);
+    if(!mx){$("hours").innerHTML='<div class="plg">まだ記録がありません</div>';return;}
+    var W=640,HH=120,L=8,T=8,B=20,pw=W-L*2,ph=HH-T-B,bw=pw/24,g="";
+    for(i=0;i<24;i++){
+      var v=H24[i]/mx*ph,x=L+i*bw+bw*0.15,w=bw*0.7;
+      g+='<rect data-h="'+i+'" x="'+(L+i*bw)+'" y="'+T+'" width="'+bw+'" height="'+ph+'" fill="transparent" style="cursor:pointer"/>';
+      g+='<rect class="bs" x="'+x+'" y="'+(T+ph-v)+'" width="'+w+'" height="'+v+'"/>';
+      if(i%3===0)g+='<text x="'+(x+w/2)+'" y="'+(HH-5)+'">'+i+'時</text>';
+    }
+    $("hours").innerHTML='<svg class="chart" viewBox="0 0 '+W+' '+HH+'" role="img" aria-label="時間帯別の勉強時間">'+g+'</svg>';
+  }
+  function drawWeek(){
+    function agg(from,to){
+      var s=0,kk=0,days=0,reasons={},i,d,o;
+      for(i=from;i<=to;i++){
+        d=new Date();d.setDate(d.getDate()-i);
+        o=hist[dkey(d)];
+        if(!o)continue;
+        s+=o.s||0;kk+=o.k||0;if((o.s||0)>0)days++;
+        (o.r||[]).forEach(function(x){reasons[x.x]=(reasons[x.x]||0)+1;});
+      }
+      var top=Object.keys(reasons).sort(function(a,b){return reasons[b]-reasons[a];}).slice(0,3);
+      return {s:s,k:kk,days:days,top:top.length?top.map(function(n){return esc(n)+" "+reasons[n]+"回";}).join("、"):"なし"};
+    }
+    var a=agg(0,6),b=agg(7,13);
+    $("week").innerHTML='<ul class="list"><li><span>今週（直近7日）</span><b>勉強 '+dur(a.s)+'　サボり '+dur(a.k)+'</b></li><li><span>先週</span><b>勉強 '+dur(b.s)+'　サボり '+dur(b.k)+'</b></li></ul>'
+      +'<div class="plg">勉強した日数　今週 '+a.days+'日 ／ 先週 '+b.days+'日<br>よく止めた理由　今週: '+a.top+'<br>先週: '+b.top+'</div>';
+  }
+  function showDay(k){
+    var o=hist[k];
+    if(!o){$("dayd").innerHTML='<div class="plg">この日の記録はありません</div>';return;}
+    var p=k.split("-"),title=p[0]+"年"+p[1]+"月"+p[2]+"日",m=o.m||{};
+    var names=Object.keys(m).filter(function(n){return m[n]>=1000;}).sort(function(a,b){return m[b]-m[a];});
+    var rows=names.map(function(n){return '<li><span>'+esc(n)+'</span><b>'+dur(m[n])+'</b></li>';}).join("");
+    var rs=(o.r||[]).slice().sort(function(a,b){return a.t-b.t;});
+    var rh=rs.map(function(it){return '<li><span>'+hm(it.t)+'</span><b>'+esc(it.x)+'</b></li>';}).join("");
+    $("dayd").innerHTML='<div class="cap2">'+title+'</div>'
+      +'<div class="stat"><span>勉強合計</span><b>'+dur(o.s||0)+'</b></div>'
+      +'<div class="stat"><span>サボった時間</span><b>'+dur(o.k||0)+'</b></div>'
+      +(o.e?'<div class="stat"><span>自動停止（0時）</span><b>'+hm(o.e)+'</b></div>':'')
+      +'<div class="cap2">教科ごと</div><ul class="list">'+(rows||'<li class="none">記録なし</li>')+'</ul>'
+      +'<div class="cap2">停止時の理由</div><ul class="list">'+(rh||'<li class="none">なし</li>')+'</ul>';
+  }
+  function applyCorr(){
+    for(var ck in CORR){
+      var old=hist[ck];
+      hist[ck]=Object.assign({},CORR[ck],old&&old.r?{r:old.r}:{});
+    }
+  }
+  var SID=Math.random().toString(36).slice(2),readOnly=false;
+  function setRO(v){
+    if(v===readOnly)return;
+    var was=readOnly;readOnly=v;
+    $("ro").hidden=!v;
+    if(was&&!v)location.reload();
+  }
+  function checkInv(s){
+    var msg="";
+    if(s.study>s.past+60000)msg="勉強時間が経過時間より多くなっています。記録を確認してください。";
+    else if(s.study>12*3600000)msg="1日の勉強時間が12時間を超えています。記録を確認してください。";
+    var w=$("warn");w.hidden=!msg;w.textContent=msg;
+  }
+  function logEdit(w){
+    if(readOnly)return;
+    var L=[];try{L=JSON.parse(localStorage.getItem("timer-log")||"[]")||[];}catch(e){}
+    L.push({t:Date.now(),w:w});if(L.length>500)L=L.slice(-500);
+    try{localStorage.setItem("timer-log",JSON.stringify(L));}catch(e){}
+  }
+  function kindNow(){
+    if(running)return mode==="work"?("s:"+(cur||"未選択")):"r";
+    if(endedAt)return "x";
+    return first?"p":"n";
+  }
+  function pushSeg(k,s,e){
+    if(k==="n"||!(e>s))return;
+    var day=dkey(new Date(s)),o=hist[day]||{s:0,k:0,m:{}};
+    var L=o.sg||[],last=L[L.length-1];
+    if(last&&last.k===k&&s-last.e<60000&&s>=last.s)last.e=e;
+    else if(last&&last.e===s&&e-s<60000&&day===dkey(new Date(last.s))){segAdj(k,e-s,s,-1);segAdj(last.k,e-s,s,1);last.e=e;}
+    else L.push({k:k,s:s,e:e});
+    o.sg=L;o.u=Date.now();hist[day]=o;
+    dirtyYears[day]=true;
+  }
+  function setSeg(at){
+    var k=kindNow();
+    if(segCur&&segCur.k===k)return;
+    if(segCur)pushSeg(segCur.k,segCur.s,at);
+    segCur={k:k,s:at};
+    refreshHour();
+  }
+  function timelineHtml(o){
+    var sg=(o&&o.sg)||[];
+    if(!sg.length)return '<div class="cap2">時間の記録</div><div class="plg">この日は時間の記録がありません（記録を残す機能の追加前）</div>';
+    var first=null,tot={s:0,r:0,p:0,x:0},rows='';
+    sg.forEach(function(g){
+      var c=g.k.charAt(0),len=g.e-g.s,label;
+      if(c==="s"){label="勉強　"+esc(g.k.slice(2));tot.s+=len;if(first===null)first=g.s;}
+      else if(c==="r"){label="休憩";tot.r+=len;}
+      else if(c==="p"){label="一時停止";tot.p+=len;}
+      else{label="停止";tot.x+=len;}
+      rows+='<li><span>'+hm(g.s)+'–'+hm(g.e)+'</span><b>'+label+'　'+dur(len)+'</b></li>';
+    });
+    return '<div class="cap2">時間の記録</div>'
+      +(first!==null?'<div class="stat"><span>最初に始めた時間</span><b>'+hm(first)+'</b></div>':'')
+      +'<div class="stat"><span>休憩の合計</span><b>'+dur(tot.r)+'</b></div>'
+      +'<div class="stat"><span>一時停止の合計</span><b>'+dur(tot.p)+'</b></div>'
+      +'<div class="stat"><span>停止の合計</span><b>'+dur(tot.x)+'</b></div>'
+      +'<ul class="list">'+rows+'</ul>';
+  }
+  function rangeName(r){return r==="w"?"一週間":r==="m"?"一ヶ月":r==="y"?"1年":"全て";}
+  var dayPick="";
+  function shiftDay(k,delta){var p=k.split("-");return dkey(new Date(+p[0],+p[1]-1,+p[2]+delta));}
+  function dayLabel(k){var p=k.split("-"),d=new Date(+p[0],+p[1]-1,+p[2]);return (d.getMonth()+1)+"/"+d.getDate()+"（"+"日月火水木金土".charAt(d.getDay())+"）";}
+  function bindZoom(){
+    $("hzm").onclick=function(){hourPx=Math.max(200,hourPx-60);showHour(lastHour);};
+    $("hzp").onclick=function(){hourPx=Math.min(800,hourPx+60);showHour(lastHour);};
+    $("hprev").onclick=function(){showHour((lastHour+23)%24);};
+    $("hnext").onclick=function(){showHour((lastHour+1)%24);};
+    $("dprev").onclick=function(){dayPick=dayPick?shiftDay(dayPick,-1):today();showHour(lastHour);};
+    $("dnext").onclick=function(){
+      if(!dayPick)return;
+      var n=shiftDay(dayPick,1);
+      if(kd(n)<=kd(today()))dayPick=n;
+      showHour(lastHour);
+    };
+    $("dall").onclick=function(){dayPick="";showHour(lastHour);};
+  }
+  function refreshHour(){
+    if(!$("hist").hidden&&lastHour>=0)showHour(lastHour);
+  }
+  function showHour(h){
+    lastHour=h;
+    var cut=rangeCut(range),all=[],k,sg,i,now=Date.now(),days={},order=[],tot={s:0,r:0,p:0,x:0},any=false,HPH=hourPx;
+    for(k in hist){
+      if(dayPick?k!==dayPick:kd(k)<cut)continue;
+      sg=hist[k]&&hist[k].sg;
+      if(!sg)continue;
+      for(i=0;i<sg.length;i++)all.push(sg[i]);
+    }
+    if(segCur&&segCur.k!=="n"&&now>segCur.s&&(!dayPick||dkey(new Date(segCur.s))===dayPick))all.push({s:segCur.s,e:now,k:segCur.k});
+    all.sort(function(a,b){return a.s-b.s;});
+    mergeSg(all).forEach(function(g){
+      var st=new Date(g.s),dm=new Date(st.getFullYear(),st.getMonth(),st.getDate()).getTime(),ws=dm+h*3600000,we=ws+3600000;
+      var a=Math.max(g.s,ws),b=Math.min(g.e,we),len,c;
+      if(b<=a)return;
+      if(!days[dm]){days[dm]={segs:[]};order.push(dm);}
+      days[dm].segs.push(g);
+      any=true;len=b-a;c=g.k.charAt(0);
+      if(c==="s")tot.s+=len;else if(c==="r")tot.r+=len;else if(c==="p")tot.p+=len;else tot.x+=len;
+    });
+    var title='<div class="cap2">'+pad(h)+'時台の記録（'+(dayPick?dayLabel(dayPick):rangeName(range))+'）</div>';
+    var nav='<div class="zoom"><button class="small" id="hprev">◀</button><b>'+pad(h)+'時台</b><button class="small" id="hnext">▶</button><span style="margin-left:auto">拡大</span><button class="small" id="hzm">−</button><span>'+hourPx+'</span><button class="small" id="hzp">＋</button></div>';
+    nav+='<div class="zoom"><button class="small" id="dprev">◀</button><b>'+(dayPick?dayLabel(dayPick):'全日')+'</b><button class="small" id="dnext">▶</button><button class="small" id="dall">全日</button></div>';
+    if(!any){$("hourd").innerHTML=nav+title+'<div class="plg">この時間の記録はありません</div>';bindZoom();return;}
+    order.sort(function(p,q){return p-q;});
+    var out='';
+    order.forEach(function(dmk){
+      var D=days[dmk],base=dmk+h*3600000,lines='',blocks='',prev=-1e9,maxB=0;
+      for(var m=0;m<60;m+=5){
+        lines+='<div class="hl'+(m===0?' hh':'')+'" style="top:'+(m/60*HPH)+'px"><span>'+pad(h)+':'+pad(m)+'</span></div>';
+      }
+      D.segs.slice().sort(function(x,y){return x.s-y.s;}).forEach(function(x){
+        var top=(x.s-base)/3600000*HPH,bot=(x.e-base)/3600000*HPH;
+        var vt=Math.max(0,top),vb=Math.min(HPH,bot);
+        if(vb<=vt)return;
+        var hh=Math.max(24,vb-vt),tp=vt;
+        if(tp<prev+3)tp=prev+3;
+        prev=tp+hh;
+        if(prev>maxB)maxB=prev;
+        var cc=x.k.charAt(0);
+        var col=cc==="s"?"#38bdf8":cc==="r"?"#34d399":cc==="p"?"#fbbf24":"#94a3b8";
+        var bg=cc==="s"?"rgba(56,189,248,.14)":cc==="r"?"rgba(52,211,153,.14)":cc==="p"?"rgba(251,191,36,.14)":"rgba(148,163,184,.14)";
+        var name=cc==="s"?"勉強　"+esc(x.k.slice(2)):cc==="r"?"休憩":cc==="p"?"一時停止":"停止";
+        blocks+='<div class="blk" style="top:'+tp+'px;height:'+hh+'px;background:'+bg+';border-left-color:'+col+'"><b style="color:'+col+'">'+name+'</b><small>'+hm(x.s)+' – '+hm(x.e)+'　'+'（'+dur(x.e-x.s)+'）</small></div>';
+      });
+      var d=new Date(dmk);
+      out+='<div class="cap2">'+(d.getMonth()+1)+'/'+d.getDate()+'（'+"日月火水木金土".charAt(d.getDay())+'）</div><div class="tl" style="height:'+Math.max(HPH,maxB+6)+'px">'+lines+blocks+'</div>';
+    });
+    $("hourd").innerHTML=nav+out+title
+      +'<div class="stat"><span>勉強（この時間）</span><b>'+dur(tot.s)+'</b></div>'
+      +'<div class="stat"><span>休憩（この時間）</span><b>'+dur(tot.r)+'</b></div>'
+      +'<div class="stat"><span>一時停止（この時間）</span><b>'+dur(tot.p)+'</b></div>'
+      +'<div class="stat"><span>停止（この時間）</span><b>'+dur(tot.x)+'</b></div>';
+    bindZoom();
+  }
+  function applyFix8(){
+    if(fixed8||today()!=="2026-11-3")return;
+    var o=hist[today()];
+    if(!o||!o.sg)return;
+    var sg=o.sg,f1={},i;
+    for(i=0;i<sg.length;i++){
+      var x=sg[i];
+      if(x.s===1793685938675&&x.e===1793685943649)f1.b=1;
+      if(x.s===1793688991703&&x.e===1793688996070)f1.f=1;
+      if(x.s===1793690973639&&x.e===1793690976077)f1.j=1;
+      if(x.s===1793690886261&&x.e===1793690973639)f1.i=1;
+    }
+    if(!(f1.b&&f1.f&&f1.j&&f1.i))return;
+    fixed8=true;
+    var bLen=1793685943649-1793685938675,fLen=1793688996070-1793688991703,jLen=1793690976077-1793690973639,gap=1793690886261-1793690138566;
+    var NEW=[];
+    sg.forEach(function(x){
+      if(x.s===1793685938675&&x.e===1793685943649)return;
+      if(x.s===1793688991703&&x.e===1793688996070)return;
+      if(x.s===1793690973639&&x.e===1793690976077)return;
+      if(x.s===1793685943649)x.s=1793685938675;
+      if(x.s===1793687625667)x.e=1793688996070;
+      if(x.s===1793690886261&&x.e===1793690973639){x.s=1793690138566;x.e=1793690976077;}
+      NEW.push(x);
+    });
+    o.sg=NEW;
+    ms["古文"]=(ms["古文"]||0)-bLen;
+    ms["数学"]=(ms["数学"]||0)+bLen+fLen+jLen+gap;
+    restMs=Math.max(0,restMs-fLen-jLen);
+    hr[15]=(hr[15]||0)+fLen;
+    hr[16]=(hr[16]||0)+jLen+gap;
+    logEdit("自動修正: 1分以内の記録を前の勉強に組み込み、16時台の空き時間を数学に");
+    save();
+  }
+  function mergeSg(sg){
+    var out=[];
+    sg.forEach(function(x){
+      var l=out[out.length-1];
+      if(l&&l.k===x.k&&x.s-l.e<60000&&x.s>=l.s){if(x.e>l.e)l.e=x.e;}else out.push({k:x.k,s:x.s,e:x.e});
+    });
+    return out;
+  }
+  function mergeAllSg(){
+    Object.keys(hist).forEach(function(d){
+      var o=hist[d];
+      if(!o||!o.sg||!o.sg.length)return;
+      var before=o.sg.length,m=mergeSg(o.sg);
+      if(m.length!==before){o.sg=m;dirtyYears[d]=true;}
+    });
+    pruneSg();
+  }
+  function segAdj(kind,len,at,sign){
+    var c=kind.charAt(0);
+    if(c==="s"){
+      var n=kind.slice(2),hh=new Date(at).getHours();
+      ms[n]=(ms[n]||0)+sign*len;
+      hr[hh]=(hr[hh]||0)+sign*len;
+    }else if(c==="r"){
+      restMs=Math.max(0,restMs+sign*len);
+    }
+  }
+  function applyFix9(){
+    var o=hist[today()];
+    if(!o||!o.sg||o.sg.length<2)return;
+    var sg=o.sg,out=[],changed=false,i;
+    for(i=0;i<sg.length;i++){
+      var x=sg[i],l=out[out.length-1];
+      if(l&&x.e-x.s<60000&&l.e===x.s){
+        segAdj(x.k,x.e-x.s,x.s,-1);
+        segAdj(l.k,x.e-x.s,x.s,1);
+        l.e=x.e;changed=true;
+      }else out.push(x);
+    }
+    if(changed){o.sg=out;dirtyYears[today()]=true;save();}
+  }
+  function applyFix10(){
+    if(fixed9||today()!=="2026-11-3")return;
+    var o=hist[today()];
+    if(!o||!o.sg)return;
+    var sg=o.sg,eSeg=null,iSeg=null,n;
+    for(n=0;n<sg.length;n++){
+      if(sg[n].s===1793687625667&&sg[n].e===1793688996070)eSeg=n;
+      if(sg[n].s===1793690138566&&sg[n].e===1793690976077)iSeg=n;
+    }
+    if(eSeg===null||iSeg===null)return;
+    fixed9=true;
+    var fLen=1793688996070-1793688991703,jLen=1793690976077-1793690973639;
+    sg[iSeg].e=1793690973639;
+    sg.splice(iSeg+1,0,{k:"r",s:1793690973639,e:1793690976077});
+    sg[eSeg].e=1793688991703;
+    sg.splice(eSeg+1,0,{k:"r",s:1793688991703,e:1793688996070});
+    ms["数学"]=(ms["数学"]||0)-fLen-jLen;
+    restMs=restMs+fLen+jLen;
+    hr[15]=(hr[15]||0)-fLen;
+    hr[16]=(hr[16]||0)-jLen;
+    o.sg=sg;
+    logEdit("自動修正: 短い休憩を休憩として戻しました");
+    save();
+  }
+  function applyFix11(){
+    if(fixed10||today()!=="2026-11-3")return;
+    var o=hist[today()];
+    if(!o||!o.sg)return;
+    var sg=o.sg,n=-1,i;
+    for(i=0;i<sg.length;i++){
+      if(sg[i].s===1793690138566&&sg[i].e===1793690976077)n=i;
+    }
+    if(n<0||!sg[n+1]||sg[n+1].s!==1793691272457)return;
+    fixed10=true;
+    sg.splice(n+1,0,{k:"r",s:1793690976077,e:1793691272457});
+    o.sg=sg;
+    logEdit("自動修正: 16:29〜16:34の休憩を表示");
+    save();
+  }
+  function applyFix13(){
+    if(fixed12||today()!=="2026-11-3")return;
+    var o=hist[today()];
+    if(!o||!o.sg||!o.sg.length)return;
+    var sg=o.sg,i,a=-1;
+    for(i=0;i<sg.length;i++){
+      if(sg[i].s===1793691272457&&sg[i].e===1793694585675)a=i;
+    }
+    if(a<0||!sg[a+1]||sg[a+1].s!==1793694950442)return;
+    fixed12=true;
+    var L=1793694950442-1793694585675;
+    sg.splice(a+1,0,{k:"r",s:1793694585675,e:1793694950442});
+    ms["数学"]=Math.max(0,(ms["数学"]||0)-L);
+    restMs=restMs+L;
+    hr[17]=Math.max(0,(hr[17]||0)-L);
+    var last=sg[sg.length-1];
+    if(last.e===1793696188575&&segCur&&segCur.k==="s:世界史"&&segCur.s>1793696188575){
+      sg.push({k:"s:世界史",s:1793696188575,e:segCur.s});
+    }
+    o.sg=sg;
+    logEdit("自動修正: 17:29〜17:35を休憩に、世界史の開始を17:56に");
+    save();
+  }
+  function pruneSg(){
+    var cut=midnightOf(Date.now()-90*86400000);
+    Object.keys(hist).forEach(function(d){
+      var o=hist[d];
+      if(!o||!o.sg)return;
+      if(kd(d)<cut){delete o.sg;o.pr=1;dirtyYears[d]=true;}
+    });
+  }
+  function jpHolidays(y){
+    var H={};
+    function ky(d){return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+    function add(m,d){H[y+"-"+m+"-"+d]=1;}
+    function nthMon(m,n){var d0=new Date(y,m-1,1).getDay();return 1+((8-d0)%7)+7*(n-1);}
+    add(1,1);add(1,nthMon(1,2));add(2,11);add(2,23);
+    add(3,Math.floor(20.8431+0.242194*(y-1980)-Math.floor((y-1980)/4)));
+    add(4,29);add(5,3);add(5,4);add(5,5);add(7,nthMon(7,3));add(8,11);add(9,nthMon(9,3));
+    add(9,Math.floor(23.2488+0.242194*(y-1980)-Math.floor((y-1980)/4)));
+    add(10,nthMon(10,2));add(11,3);add(11,23);
+    Object.keys(H).forEach(function(k){
+      var p=k.split("-"),dt=new Date(y,+p[1]-1,+p[2]);
+      if(dt.getDay()===0){var n=new Date(dt);do{n.setDate(n.getDate()+1);}while(H[ky(n)]);H[ky(n)]=1;}
+    });
+    var dd=new Date(y,0,2);
+    while(dd.getFullYear()===y){
+      var pv=new Date(dd),nx=new Date(dd);
+      pv.setDate(pv.getDate()-1);nx.setDate(nx.getDate()+1);
+      if(!H[ky(dd)]&&dd.getDay()!==0&&H[ky(pv)]&&H[ky(nx)])H[ky(dd)]=1;
+      dd.setDate(dd.getDate()+1);
+    }
+    return H;
+  }
+  var PALX=["#38bdf8","#34d399","#fbbf24","#f472b6","#a78bfa","#fb923c","#94a3b8","#60a5fa","#4ade80"],aiCtl=null,WD="日月火水木金土";
+  function dayRows(){
+    var out=[];
+    Object.keys(hist).forEach(function(k){
+      var o=hist[k];if(!o||!(o.s>0))return;
+      var p=k.split("-");
+      out.push({key:k,dt:new Date(+p[0],+p[1]-1,+p[2]),s:o.s,k:o.k||0,m:o.m||{},hr:o.hr||{},sg:o.sg||null,r:o.r||[]});
+    });
+    out.sort(function(a,b){return a.dt-b.dt;});
+    return out;
+  }
+  function dayStart(off){var d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+off);return d;}
+  function rowsIn(rows,a,b){return rows.filter(function(x){return x.dt>=a&&x.dt<b;});}
+  function sumOf(rows,f){var t=0;rows.forEach(function(x){t+=f(x);});return t;}
+  function fS(x){return x.s;}
+  function fK(x){return x.k;}
+  function kpiHtml(rows){
+    var e=dayStart(1),w1=rowsIn(rows,dayStart(-6),e),w0=rowsIn(rows,dayStart(-13),dayStart(-6)),m1=rowsIn(rows,dayStart(-29),e);
+    var s7=sumOf(w1,fS),s7p=sumOf(w0,fS),s30=sumOf(m1,fS),k30=sumOf(m1,fK);
+    var chg=s7p>0?Math.round((s7-s7p)/s7p*100):null,set={},cur=0,d=dayStart(0),best=0,run=0,prev=null;
+    rows.forEach(function(x){set[x.key]=1;});
+    if(!set[dkey(d)])d.setDate(d.getDate()-1);
+    while(set[dkey(d)]){cur++;d.setDate(d.getDate()-1);}
+    rows.forEach(function(x){if(prev&&Math.round((x.dt-prev)/86400000)===1)run++;else run=1;if(run>best)best=run;prev=x.dt;});
+    var top=rows.slice().sort(function(a,b){return b.s-a.s;})[0],focus=(s30+k30)?Math.round(s30/(s30+k30)*100):0;
+    var cards=[
+      ["直近7日の勉強",dur(s7),chg===null?"":(chg>=0?"+":"")+chg+"%（前の7日比）"],
+      ["1日平均（30日）",dur(s30/Math.max(1,m1.length)),m1.length+"日分の記録"],
+      ["連続学習",cur+"日","最長 "+best+"日"],
+      ["集中度（30日）",focus+"%","勉強÷（勉強＋サボり）"],
+      ["最も勉強した日",top?dur(top.s):"-",top?(top.dt.getMonth()+1)+"/"+top.dt.getDate():""],
+      ["サボり（30日）",dur(k30),"1日平均 "+dur(k30/Math.max(1,m1.length))]
+    ];
+    return '<div class="kpis">'+cards.map(function(c){return '<div class="kpi"><small>'+c[0]+'</small><b>'+c[1]+'</b><i>'+c[2]+'</i></div>';}).join("")+'</div>';
+  }
+  function heatHtml(rows){
+    var G=[],N=[],z,i,mx=0;
+    for(z=0;z<7;z++){G.push(new Array(24).fill(0));N.push(0);}
+    rows.forEach(function(x){var w=x.dt.getDay();N[w]++;for(i=0;i<24;i++)G[w][i]+=x.hr[i]||0;});
+    for(z=0;z<7;z++)for(i=0;i<24;i++){if(N[z])G[z][i]/=N[z];if(G[z][i]>mx)mx=G[z][i];}
+    if(!mx)return '<div class="plg">時間帯の記録がまだありません</div>';
+    var W=640,L=26,T=4,cw=(W-L-4)/24,ch=20,H=T+7*ch+18,s="";
+    for(z=0;z<7;z++){
+      s+='<text x="'+(L-6)+'" y="'+(T+z*ch+ch/2)+'" style="text-anchor:end">'+WD.charAt(z)+'</text>';
+      for(i=0;i<24;i++){
+        var a=G[z][i]/mx;
+        s+='<rect x="'+(L+i*cw+1)+'" y="'+(T+z*ch+1)+'" width="'+(cw-2)+'" height="'+(ch-2)+'" rx="3" fill="#38bdf8" fill-opacity="'+(a<0.02?0.06:(0.18+0.82*a)).toFixed(2)+'"/>';
+      }
+    }
+    for(i=0;i<24;i+=3)s+='<text x="'+(L+i*cw+cw/2)+'" y="'+(H-5)+'">'+i+'時</text>';
+    return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="曜日と時間帯のヒートマップ">'+s+'</svg>';
+  }
+  function weeklyHtml(rows){
+    var wk=[],names={},i,mx=0;
+    for(i=7;i>=0;i--){
+      var a=dayStart(-6-7*i),b=dayStart(1-7*i),t={},tot=0;
+      rowsIn(rows,a,b).forEach(function(x){for(var n in x.m){t[n]=(t[n]||0)+x.m[n];tot+=x.m[n];names[n]=(names[n]||0)+x.m[n];}});
+      wk.push({l:(a.getMonth()+1)+"/"+a.getDate(),t:t,tot:tot});
+      if(tot>mx)mx=tot;
+    }
+    if(!mx)return '<div class="plg">まだ記録がありません</div>';
+    var order=Object.keys(names).sort(function(p,q){return names[q]-names[p];});
+    var W=640,H=210,L=40,T=10,B=22,pw=W-L-8,ph=H-T-B,bw=pw/8,s="",lg="";
+    [0,0.5,1].forEach(function(f){var y=T+ph*(1-f);s+='<line class="gl" x1="'+L+'" x2="'+(W-8)+'" y1="'+y+'" y2="'+y+'"/><text x="'+(L-4)+'" y="'+y+'" style="text-anchor:end">'+(Math.round(mx*f/360000)/10)+'h</text>';});
+    wk.forEach(function(w,j){
+      var x=L+j*bw+bw*0.18,ww=bw*0.64,acc=0;
+      order.forEach(function(n,q){
+        var v=w.t[n]||0;if(!v)return;
+        var hg=v/mx*ph;
+        s+='<rect x="'+x+'" y="'+(T+ph-acc-hg)+'" width="'+ww+'" height="'+hg+'" fill="'+PALX[q%PALX.length]+'"/>';
+        acc+=hg;
+      });
+      s+='<text x="'+(x+ww/2)+'" y="'+(H-6)+'">'+w.l+'</text>';
+    });
+    order.forEach(function(n,q){lg+='<span><i class="dot" style="background:'+PALX[q%PALX.length]+'"></i>'+esc(n)+'</span>';});
+    return '<div class="legend">'+lg+'</div><svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="週ごとの教科別勉強時間">'+s+'</svg>';
+  }
+  function sessionHtml(rows){
+    var Ls=[],B=[["15分未満",0,15],["15〜30分",15,30],["30〜60分",30,60],["60〜90分",60,90],["90分以上",90,1e9]],cnt=[0,0,0,0,0];
+    rows.forEach(function(x){
+      if(!x.sg)return;
+      mergeSg(x.sg.slice().sort(function(a,b){return a.s-b.s;})).forEach(function(g){if(g.k.charAt(0)==="s")Ls.push((g.e-g.s)/60000);});
+    });
+    if(!Ls.length)return '<div class="plg">時間の詳細の記録がまだありません（記録は直近90日分まで）</div>';
+    Ls.forEach(function(v){B.forEach(function(b,i){if(v>=b[1]&&v<b[2])cnt[i]++;});});
+    var mx=Math.max.apply(null,cnt),avg=Ls.reduce(function(a,b){return a+b;},0)/Ls.length,lon=Math.max.apply(null,Ls);
+    return '<div class="plg">集中ブロック（同じ教科を続けた時間）　'+Ls.length+'回　平均 '+dur(avg*60000)+'　最長 '+dur(lon*60000)+'</div>'
+      +B.map(function(b,i){return '<div class="hbar"><span style="width:5.5em">'+b[0]+'</span><i style="width:'+Math.round(cnt[i]/mx*60)+'%"></i><b>'+cnt[i]+'回</b></div>';}).join("");
+  }
+  function rankHtml(rows){
+    var m1=rowsIn(rows,dayStart(-29),dayStart(1)),sub={},tot=0,n,days=Math.max(1,m1.length);
+    m1.forEach(function(x){for(n in x.m){sub[n]=(sub[n]||0)+x.m[n];tot+=x.m[n];}});
+    var names=Object.keys(sub).sort(function(a,b){return sub[b]-sub[a];});
+    if(!names.length)return '<div class="plg">まだ記録がありません</div>';
+    var mx=sub[names[0]];
+    return names.map(function(k,i){
+      return '<div class="hbar"><span style="width:5.5em">'+(i+1)+'. '+esc(k)+'</span><i style="width:'+Math.max(2,Math.round(sub[k]/mx*55))+'%;background:'+PALX[i%PALX.length]+'"></i><b>'+dur(sub[k])+'（'+Math.round(sub[k]/tot*100)+'%）</b></div>';
+    }).join("")+'<div class="plg">1日あたり: '+names.slice(0,3).map(function(k){return esc(k)+' '+dur(sub[k]/days);}).join("　")+'</div>';
+  }
+  function paceHtml(rows){
+    var e=dayStart(1),w1=rowsIn(rows,dayStart(-6),e),w2=rowsIn(rows,dayStart(-13),dayStart(-6));
+    if(!w1.length)return '<div class="plg">まだ記録がありません</div>';
+    var a=sumOf(w1,fS)/7,b=w2.length?sumOf(w2,fS)/7:a;
+    var out='<div class="stat"><span>直近7日の1日平均（休みの日も含む）</span><b>'+dur(a)+'</b></div>'
+      +'<div class="stat"><span>このペースで30日続けると</span><b>'+dur(a*30)+'</b></div>'
+      +'<div class="stat"><span>このペースで1年続けると</span><b>'+dur(a*365)+'</b></div>';
+    if(w2.length)out+='<div class="stat"><span>前の7日の1日平均</span><b>'+dur(b)+'</b></div>';
+    return out;
+  }
+  function insightList(rows){
+    var L=[],e=dayStart(1),w1=rowsIn(rows,dayStart(-6),e),w0=rowsIn(rows,dayStart(-13),dayStart(-6)),m1=rowsIn(rows,dayStart(-29),e);
+    if(!m1.length)return ["記録が増えると、ここに気づきが出ます。"];
+    var s7=sumOf(w1,fS),s7p=sumOf(w0,fS);
+    if(s7p>0){var c=Math.round((s7-s7p)/s7p*100);L.push("直近7日は、その前の7日より勉強時間が "+Math.abs(c)+"% "+(c>=0?"増えています。":"減っています。"));}
+    var sub7={},sub30={},tot7=0,n;
+    w1.forEach(function(x){for(n in x.m){sub7[n]=(sub7[n]||0)+x.m[n];tot7+=x.m[n];}});
+    m1.forEach(function(x){for(n in x.m)sub30[n]=(sub30[n]||0)+x.m[n];});
+    var thin=Object.keys(sub30).filter(function(k){return tot7>0&&(sub7[k]||0)/tot7<0.05;});
+    if(thin.length)L.push("直近7日で手薄な教科: "+thin.map(esc).join("、")+"（全体の5%未満）");
+    var H=new Array(24).fill(0),i;
+    m1.forEach(function(x){for(i=0;i<24;i++)H[i]+=x.hr[i]||0;});
+    var bh=H.indexOf(Math.max.apply(null,H));
+    if(H[bh]>0)L.push("30日で最も勉強が進む時間帯は "+bh+"時台です。");
+    var wd=rowsIn(m1,dayStart(-29),e).filter(function(x){return x.dt.getDay()%6!==0;}),we=m1.filter(function(x){return x.dt.getDay()%6===0;});
+    if(wd.length&&we.length){var a=sumOf(wd,fS)/wd.length,b=sumOf(we,fS)/we.length;L.push("1日の平均は、平日 "+dur(a)+"、土日 "+dur(b)+"。土日は平日の"+Math.round(b/a*100)+"%です。");}
+    var s30=sumOf(m1,fS),k30=sumOf(m1,fK);
+    if(s30+k30>0&&k30/(s30+k30)>0.25)L.push("サボり時間が全体の"+Math.round(k30/(s30+k30)*100)+"%あります。停止の理由メモを見直すと、原因が見つかるかもしれません。");
+    var sl=[0,0,0,0,0,0,0],cn=[0,0,0,0,0,0,0];
+    m1.forEach(function(x){sl[x.dt.getDay()]+=x.k;cn[x.dt.getDay()]++;});
+    var wi=-1,wv=0;
+    for(i=0;i<7;i++)if(cn[i]&&sl[i]/cn[i]>wv){wv=sl[i]/cn[i];wi=i;}
+    if(wi>=0&&wv>0)L.push("サボりが最も多い曜日は"+WD.charAt(wi)+"曜日（1日平均 "+dur(wv)+"）です。");
+    return L;
+  }
+  function aiSummary(rows){
+    var m1=rowsIn(rows,dayStart(-29),dayStart(1)),H=new Array(24).fill(0),rs={},i;
+    var days=m1.map(function(x){
+      var m={},n;for(n in x.m)m[n]=Math.round(x.m[n]/60000);
+      for(i=0;i<24;i++)H[i]+=(x.hr[i]||0)/60000;
+      x.r.forEach(function(q){rs[q.x]=(rs[q.x]||0)+1;});
+      return {日:(x.dt.getMonth()+1)+"/"+x.dt.getDate()+"("+WD.charAt(x.dt.getDay())+")",勉強分:Math.round(x.s/60000),サボり分:Math.round(x.k/60000),教科別分:m};
+    });
+    return JSON.stringify({期間:"直近30日",日別:days,時間帯別の勉強分:H.map(Math.round),停止理由の回数:rs});
+  }
+  function fmtAi(t){return esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/^#+\s*(.+)$/gm,"<b>$1</b>").replace(/\n/g,"<br>");}
+  async function runAi(ask){
+    var out=$("aiout"),sample=null;
+    try{sample=await window.claude.use("sample");}catch(e){}
+    if(!sample){out.textContent="この画面では、AI分析を使えません。";return;}
+    var rows=dayRows();
+    if(!rows.length){out.textContent="分析できる記録が、まだありません。";return;}
+    if(aiCtl)aiCtl.abort();
+    var ctl=aiCtl=new AbortController();
+    $("aistop").hidden=false;
+    out.textContent="分析中…";
+    var prompt="あなたは受験生向けの学習記録アドバイザーです。次のデータだけを根拠に、日本語で答えてください。"
+      +"数字は分単位なので、読みやすく時間と分に直すこと。推測は「〜かもしれません」と明示し、医療やメンタルの診断はしないこと。"
+      +"見出しを付けて、全体で700字以内。具体的な数字を必ず入れること。\n\n[データ]\n"+aiSummary(rows)+"\n\n[依頼]\n"+ask;
+    try{
+      var r=await sample(prompt,{signal:ctl.signal,cache:false,onText:function(u){out.innerHTML=fmtAi(u.text);}});
+      out.innerHTML=fmtAi(r.text)+(r.truncated?"<br>（長いため途中で切れました）":"");
+      try{localStorage.setItem("timer-ai",JSON.stringify({t:Date.now(),a:ask,x:r.text}));}catch(e){}
+    }catch(e){
+      var c=e&&e.code;
+      if(c!=="cancelled")out.textContent=c==="not_granted"?"AI分析の許可がありません。":c==="rate_limited"?"短時間に使いすぎです。少し待ってからもう一度どうぞ。":"分析に失敗しました。時間をおいてもう一度試してください。";
+    }
+    if(aiCtl===ctl){$("aistop").hidden=true;aiCtl=null;}
+  }
+  function drawAnalysisPlus(){
+    var rows=dayRows(),parts=[];
+    function sec(title,fn){var h="";try{h=fn();}catch(e){h='<div class="plg">表示できませんでした</div>';}parts.push('<div class="cap2">'+title+'</div>'+h);}
+    sec("数字でみる今の状態",function(){return kpiHtml(rows);});
+    sec("気づき（自動）",function(){return '<ul class="ins">'+insightList(rows).map(function(t){return '<li>'+t+'</li>';}).join("")+'</ul>';});
+    sec("曜日×時間帯のヒートマップ（濃いほど勉強が多い）",function(){return heatHtml(rows);});
+    sec("週ごとの教科別の勉強時間（直近8週）",function(){return weeklyHtml(rows);});
+    sec("集中ブロックの長さ",function(){return sessionHtml(rows);});
+    sec("教科ランキング（直近30日）",function(){return rankHtml(rows);});
+    sec("このペースだと？",function(){return paceHtml(rows);});
+    sec("データの点検",function(){return diagHtml(rows);});
+    var last=null;try{last=JSON.parse(localStorage.getItem("timer-ai")||"null");}catch(e){}
+    parts.push('<div class="cap2">AI分析</div><div class="aibox"><div class="plg">直近30日の集計（日ごとの勉強・サボり・教科・時間帯・理由メモ）をClaudeに送って分析します。</div>'
+      +'<div class="aibtns"><button id="ai1">総合分析</button><button id="ai2">弱点と対策</button><button id="ai3">来週の計画</button></div>'
+      +'<div class="airow"><input id="aiq" type="text" maxlength="100" placeholder="聞きたいこと（例: 数学を増やすには？）"><button id="ai4">聞く</button><button id="aistop" hidden>停止</button></div>'
+      +'<div class="aiout" id="aiout">'+(last&&last.x?fmtAi(last.x)+'<br><small>前回の分析（'+hm(last.t)+'）</small>':'ボタンを押すと分析します。')+'</div></div>');
+    $("anx").innerHTML=parts.join("");
+    var asks={ai1:"総合分析。要点3つ、強み、課題、具体的な改善案3つの順で。",ai2:"手薄な教科と時間帯、サボりの傾向と原因の仮説、すぐ試せる対策を、優先順位をつけて。",ai3:"来週の学習計画案。曜日ごとの目安時間と教科の配分を、今の傾向から現実的に。"};
+    ["ai1","ai2","ai3"].forEach(function(id){$(id).onclick=function(){runAi(asks[id]);};});
+    $("ai4").onclick=function(){var q=$("aiq").value.trim();if(q)runAi(q);};
+    $("aistop").onclick=function(){if(aiCtl)aiCtl.abort();};
+  }
+  var goals={},calY=0,calM=0,calSel="";
+  function weekStudy(){
+    var t=0,i,o;
+    for(i=0;i<7;i++){o=hist[dkey(dayStart(-i))];if(o)t+=o.s||0;}
+    return t;
+  }
+  function ringSvg(frac,col){
+    var R=34,C2=2*Math.PI*R,f=Math.max(0,Math.min(1,frac));
+    return '<svg class="pie" style="width:88px;height:88px" viewBox="0 0 88 88"><circle cx="44" cy="44" r="'+R+'" style="stroke:var(--track);stroke-width:10"/>'
+      +'<circle cx="44" cy="44" r="'+R+'" style="stroke:'+col+';stroke-width:10;stroke-linecap:round" stroke-dasharray="'+(f*C2)+' '+C2+'" transform="rotate(-90 44 44)"/>'
+      +'<text x="44" y="44" style="font-size:16px;opacity:1;fill:var(--fg)">'+Math.round(frac*100)+'%</text></svg>';
+  }
+  function goalHtml(){
+    var s=stats(Date.now()),out='<div class="goalrow">',any=false,gs=goals.subj||{};
+    function card(title,cur,goal,col){any=true;out+='<div class="gcard">'+ringSvg(goal?cur/goal:0,col)+'<b>'+title+'</b><small>'+dur(cur)+' / '+dur(goal)+'</small></div>';}
+    if(goals.day>0)card("今日",s.study,goals.day*60000,"#38bdf8");
+    if(goals.week>0)card("今週（7日）",weekStudy(),goals.week*60000,"#34d399");
+    Object.keys(gs).forEach(function(n,i){if(gs[n]>0)card(esc(n),ms[n]||0,gs[n]*60000,PALX[i%PALX.length]);});
+    return any?out+'</div>':'<div class="plg">目標はまだ設定されていません。下で決めてください。</div>';
+  }
+  function goalLine(){
+    if(!(goals.day>0))return "";
+    var st=stats(Date.now()).study;
+    return "今日の目標 "+Math.round(st/(goals.day*60000)*100)+"%（"+dur(st)+" / "+dur(goals.day*60000)+"）";
+  }
+  function openGoals(){
+    var f='<label class="grow"><span>1日の合計（分）</span><input type="number" id="g-day" min="0" max="1440" inputmode="numeric" value="'+(goals.day||"")+'"></label>'
+      +'<label class="grow"><span>1週間の合計（分）</span><input type="number" id="g-week" min="0" max="10080" inputmode="numeric" value="'+(goals.week||"")+'"></label>';
+    var gs=goals.subj||{};
+    SUBJ.forEach(function(n){f+='<label class="grow"><span>'+esc(n)+'（今日・分）</span><input type="number" data-s="'+esc(n)+'" min="0" max="1440" inputmode="numeric" value="'+(gs[n]||"")+'"></label>';});
+    $("goalform").innerHTML=f;
+    $("goalview").innerHTML=goalHtml();
+    $("goalm").hidden=false;
+  }
+  function saveGoalForm(){
+    var g={day:Math.max(0,Math.floor(+$("g-day").value)||0),week:Math.max(0,Math.floor(+$("g-week").value)||0),subj:{}};
+    Array.prototype.forEach.call($("goalform").querySelectorAll("input[data-s]"),function(el){
+      var v=Math.max(0,Math.floor(+el.value)||0);
+      if(v>0)g.subj[el.getAttribute("data-s")]=v;
+    });
+    goals=g;
+    saveSubj(customList());
+    $("goalview").innerHTML=goalHtml();
+    render();
+  }
+  function calDetail(){
+    var o=hist[calSel];
+    if(!calSel)return '<div class="plg">日付をタップすると、その日の記録が出ます。</div>';
+    if(!o||!(o.s>0))return '<div class="cap2">'+dayLabel(calSel)+'</div><div class="plg">この日の記録はありません。</div>';
+    var m=o.m||{},names=Object.keys(m).filter(function(n){return m[n]>=1000;}).sort(function(a,b){return m[b]-m[a];});
+    return '<div class="cap2">'+dayLabel(calSel)+'</div>'
+      +'<div class="stat"><span>勉強合計</span><b>'+dur(o.s)+'</b></div><div class="stat"><span>サボった時間</span><b>'+dur(o.k||0)+'</b></div>'
+      +'<ul class="list">'+names.map(function(n){return '<li><span>'+esc(n)+'</span><b>'+dur(m[n])+'</b></li>';}).join("")+'</ul>';
+  }
+  function calHtml(){
+    if(!calY){var t=new Date();calY=t.getFullYear();calM=t.getMonth();}
+    var lead=new Date(calY,calM,1).getDay(),days=new Date(calY,calM+1,0).getDate(),mx=0,i,key,o,cells="";
+    for(i=1;i<=days;i++){o=hist[calY+"-"+(calM+1)+"-"+i];if(o&&o.s>mx)mx=o.s;}
+    for(i=0;i<lead;i++)cells+='<div class="cc empty"></div>';
+    for(i=1;i<=days;i++){
+      key=calY+"-"+(calM+1)+"-"+i;o=hist[key];
+      var has=o&&o.s>0,a=has&&mx?o.s/mx:0;
+      cells+='<div class="cc'+(calSel===key?' sel':'')+'" data-k="'+key+'" style="background:rgba(56,189,248,'+(has?(0.16+0.7*a).toFixed(2):0.05)+')"><small>'+i+'</small><b>'+(has?(Math.round(o.s/360000)/10)+'h':'')+'</b></div>';
+    }
+    return '<div class="zoom"><button class="small" id="calp">◀</button><b>'+calY+'年'+(calM+1)+'月</b><button class="small" id="caln">▶</button></div>'
+      +'<div class="cgrid cwd">'+WD.split("").map(function(c){return '<div>'+c+'</div>';}).join("")+'</div>'
+      +'<div class="cgrid">'+cells+'</div>'+calDetail();
+  }
+  function diagHtml(rows){
+    var L=[],bad=0,sz=0,days,miss;
+    function warn(t){bad++;L.push('<li>⚠ '+t+'</li>');}
+    rows.forEach(function(x){
+      var lab=(x.dt.getMonth()+1)+"/"+x.dt.getDate(),hs=0,ms2=0,i,k;
+      if(x.s>12*3600000)warn(lab+": 勉強時間が12時間を超えています（"+dur(x.s)+"）");
+      if(x.s+x.k>24*3600000)warn(lab+": 勉強とサボりの合計が24時間を超えています");
+      for(i in x.hr)hs+=x.hr[i];
+      if(hs>0&&Math.abs(hs-x.s)>Math.max(600000,x.s*0.1))warn(lab+": 時間帯の合計（"+dur(hs)+"）と勉強時間（"+dur(x.s)+"）がずれています");
+      for(k in x.m)ms2+=x.m[k];
+      if(Math.abs(ms2-x.s)>Math.max(120000,x.s*0.02))warn(lab+": 教科別の合計と勉強時間がずれています");
+    });
+    days=rows.length?Math.round((dayStart(0)-rows[0].dt)/86400000)+1:0;
+    miss=days-rows.length;
+    L.push('<li>'+(miss>0?'記録のない日: '+miss+'日（'+days+'日のうち）':'記録のない日はありません')+'</li>');
+    L.push('<li>'+(db?(syncErr?'⚠ 同期: 失敗しています':'同期: 正常'):'保存先: この端末のみ')+'</li>');
+    try{sz=JSON.stringify(hist).length;}catch(e){}
+    L.push('<li>履歴データの大きさ: 約'+Math.round(sz/1024)+'KB（1年の上限の目安 256KB）</li>');
+    return '<div class="plg">見つけるだけで、記録は書き換えません。</div><ul class="ins">'+(bad?'':'<li>✔ 数字のずれは見つかりませんでした</li>')+L.join("")+'</ul>';
+  }
+  var PRESETS=[
+    {n:"塾　英語",a:[18,30],b:[19,50]},
+    {n:"塾　数学",a:[18,20],b:[19,50]},
+    {n:"塾　古文",a:[19,50],b:[21,20]},
+    {n:"塾　英語",a:[19,50],b:[21,20]}
+  ];
+  function hhmm(a){return pad(a[0])+":"+pad(a[1]);}
+  function addHrRange(a,b,sign){
+    while(a<b){
+      var d=new Date(a),nx=new Date(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours()+1,0,0,0).getTime(),e=Math.min(b,nx),h0=d.getHours();
+      hr[h0]=Math.max(0,(hr[h0]||0)+sign*(e-a));
+      a=e;
+    }
+  }
+  function takeBack(kind,a,b){
+    var len=b-a,c=kind.charAt(0);
+    if(c==="s"){
+      var n=kind.slice(2);
+      ms[n]=Math.max(0,(ms[n]||0)-len);
+      if(ms[n]<1000)delete ms[n];
+      addHrRange(a,b,-1);
+    }else if(c==="r")restMs=Math.max(0,restMs-len);
+  }
+  function addManual(name,s,e){
+    var now=Date.now();
+    if(!(e>s))return "時間が正しくありません";
+    if(e>now)return "まだ終わっていない時間です";
+    if(dkey(new Date(s))!==today())return "今日の分だけ追加できます";
+    account(now);
+    if(segCur&&segCur.k!=="n"&&now>segCur.s){pushSeg(segCur.k,segCur.s,now);segCur={k:segCur.k,s:now};}
+    var day=today(),o=hist[day]||{s:0,k:0,m:{}},out=[];
+    (o.sg||[]).forEach(function(x){
+      var a=Math.max(x.s,s),b=Math.min(x.e,e);
+      if(b<=a){out.push(x);return;}
+      takeBack(x.k,a,b);
+      if(x.s<a)out.push({k:x.k,s:x.s,e:a});
+      if(x.e>b)out.push({k:x.k,s:b,e:x.e});
+    });
+    out.push({k:"s:"+name,s:s,e:e});
+    out.sort(function(p,q){return p.s-q.s;});
+    o.sg=out;hist[day]=o;
+    ms[name]=(ms[name]||0)+(e-s);
+    addHrRange(s,e,1);
+    if(!first||s<first)first=s;
+    dirtyYears[day]=true;forceHist=true;
+    save();render();refreshHour();
+    return "";
+  }
+  function pad2d(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+  function pickedDate(){
+    var v=$("pdate")?$("pdate").value:"",p=v?v.split("-"):null,t=new Date();
+    if(!p||p.length<3)return new Date(t.getFullYear(),t.getMonth(),t.getDate());
+    return new Date(+p[0],+p[1]-1,+p[2]);
+  }
+  function hrAdjObj(o,a,b,sign){
+    while(a<b){
+      var d=new Date(a),nx=new Date(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours()+1,0,0,0).getTime(),e=Math.min(b,nx),h0=d.getHours();
+      o[h0]=Math.max(0,(o[h0]||0)+sign*(e-a));
+      if(!o[h0])delete o[h0];
+      a=e;
+    }
+  }
+  function addManualDay(name,s,e){
+    var now=Date.now(),day=dkey(new Date(s));
+    if(!(e>s))return "時間が正しくありません";
+    if(e>now)return "まだ終わっていない時間です";
+    if(day===today())return addManual(name,s,e);
+    var o=hist[day]||{s:0,k:0,m:{},hr:{}},m=Object.assign({},o.m||{}),hh=Object.assign({},o.hr||{}),out=[],tot=0,n;
+    (o.sg||[]).forEach(function(x){
+      var a=Math.max(x.s,s),b=Math.min(x.e,e);
+      if(b<=a){out.push(x);return;}
+      if(x.k.charAt(0)==="s"){
+        n=x.k.slice(2);
+        m[n]=Math.max(0,(m[n]||0)-(b-a));
+        if(m[n]<1000)delete m[n];
+        hrAdjObj(hh,a,b,-1);
+      }
+      if(x.s<a)out.push({k:x.k,s:x.s,e:a});
+      if(x.e>b)out.push({k:x.k,s:b,e:x.e});
+    });
+    out.push({k:"s:"+name,s:s,e:e});
+    out.sort(function(p,q){return p.s-q.s;});
+    m[name]=(m[name]||0)+(e-s);
+    hrAdjObj(hh,s,e,1);
+    for(n in m)tot+=m[n];
+    hist[day]=Object.assign({},o,{u:now,s:tot,k:o.k||0,m:m,hr:hh,sg:out});
+    dirtyYears[day]=true;
+    save();
+    if($("hist")&&!$("hist").hidden)drawChart(range);
+    return "";
+  }
+  function renderPresets(){
+    var box=$("presets");
+    if($("pdate")&&!$("pdate").value){$("pdate").value=pad2d(new Date());$("pdate").max=pad2d(new Date());}
+    if(!box)return;
+    box.textContent="";
+    PRESETS.forEach(function(p){
+      var label=p.n+"　"+hhmm(p.a)+"–"+hhmm(p.b),b=document.createElement("button");
+      b.textContent=label;
+      b.onclick=function(){
+        var t=pickedDate(),d=function(x){return new Date(t.getFullYear(),t.getMonth(),t.getDate(),x[0],x[1],0,0).getTime();};
+        var msg=addManualDay(p.n,d(p.a),d(p.b));
+        $("presetmsg").textContent=msg||("追加しました: "+(t.getMonth()+1)+"/"+t.getDate()+" "+label);
+      };
+      box.appendChild(b);
+    });
+  }
+  function applyFix15(){
+    if(fixed14||today()!=="2026-11-5")return;
+    var D=function(h,m){return new Date(2026,10,5,h,m,0,0).getTime();};
+    if(addManual("塾　英語",D(18,30),D(19,50))==="")fixed14=true;
+  }
+  function drawAnalysis(){
+    var HOLC={};
+    var CW="#38bdf8",CR="#fb923c",CS="#fbbf24";
+    var PAL=["#38bdf8","#34d399","#fbbf24","#f472b6","#a78bfa","#fb923c","#94a3b8","#60a5fa","#4ade80"];
+    function isRest(dt){var y=dt.getFullYear();if(!HOLC[y])HOLC[y]=jpHolidays(y);return dt.getDay()===0||dt.getDay()===6||!!HOLC[y][y+"-"+(dt.getMonth()+1)+"-"+dt.getDate()];}
+    function newG(){var g={n:0,s:0,k:0,m:{},hr:[]};for(var q=0;q<24;q++)g.hr.push(0);return g;}
+    var G={wk:newG(),we:newG()},D7=[],days=[],z,i;
+    for(z=0;z<7;z++)D7.push({n:0,s:0});
+    Object.keys(hist).sort(function(a,b){return kd(a)-kd(b);}).forEach(function(d){
+      var o=hist[d];
+      if(!o||!(o.s>0))return;
+      var p=d.split("-"),dt=new Date(+p[0],+p[1]-1,+p[2]),rest=isRest(dt),g=rest?G.we:G.wk,n,j;
+      g.n++;g.s+=o.s;g.k+=o.k||0;
+      for(n in (o.m||{}))g.m[n]=(g.m[n]||0)+o.m[n];
+      for(j=0;j<24;j++)g.hr[j]+=(o.hr&&o.hr[j])||0;
+      D7[dt.getDay()].n++;D7[dt.getDay()].s+=o.s;
+      days.push({dt:dt,s:o.s,k:o.k||0,rest:rest});
+    });
+    function vbars(items,W,H,every){
+      var L=40,T=10,B=24,pw=W-L-8,ph=H-T-B,n=items.length,bw=pw/Math.max(1,n),mx=0,s='';
+      items.forEach(function(it){var t=0;it.parts.forEach(function(q){t+=q.v;});if(t>mx)mx=t;});
+      if(!mx)return '<div class="plg">まだ記録がありません</div>';
+      [0,0.5,1].forEach(function(f){
+        var y=T+ph*(1-f);
+        s+='<line class="gl" x1="'+L+'" x2="'+(W-8)+'" y1="'+y+'" y2="'+y+'"/><text x="'+(L-4)+'" y="'+(y+4)+'" style="text-anchor:end">'+(Math.round(mx*f/360000)/10)+'h</text>';
+      });
+      items.forEach(function(it,j){
+        var x=L+j*bw+bw*0.15,w=bw*0.7,base=T+ph,acc=0;
+        it.parts.forEach(function(q){
+          var hg=q.v/mx*ph;
+          s+='<rect x="'+x+'" y="'+(base-acc-hg)+'" width="'+w+'" height="'+hg+'" fill="'+q.c+'"/>';
+          acc+=hg;
+        });
+        if(!every||j%every===0)s+='<text x="'+(x+w/2)+'" y="'+(H-7)+'">'+esc(it.l)+'</text>';
+      });
+      return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img">'+s+'</svg>';
+    }
+    function donut(g,title){
+      var sum=0,names=Object.keys(g.m).filter(function(n){return g.m[n]>0;}).sort(function(a,b){return g.m[b]-g.m[a];});
+      names.forEach(function(n){sum+=g.m[n];});
+      if(!sum)return '<div class="plg">まだ記録がありません</div>';
+      var R=50,C=2*Math.PI*R,off=0,paths='',leg='';
+      names.forEach(function(n,idx){
+        var f=g.m[n]/sum,col=PAL[idx%PAL.length];
+        paths+='<circle cx="60" cy="60" r="'+R+'" fill="none" stroke="'+col+'" stroke-width="20" stroke-dasharray="'+(f*C)+' '+C+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 60 60)"/>';
+        off+=f*C;
+        leg+='<div><i class="dot" style="background:'+col+'"></i>'+esc(n)+'　'+Math.round(f*100)+'%</div>';
+      });
+      return '<div class="cap2">'+title+'</div><div class="pieW"><svg class="pie" viewBox="0 0 120 120" role="img" aria-label="'+title+'">'+paths+'</svg><div class="plg">'+leg+'</div></div>';
+    }
+    function ratio(g,title){
+      if(!g.n)return '<div class="plg">'+title+'：まだ記録がありません</div>';
+      var t=g.s+g.k,ps=t?Math.round(g.s/t*100):0;
+      return '<div class="plg">'+title+'（'+g.n+'日）　勉強 '+ps+'%　サボり '+(100-ps)+'%</div>'
+        +'<div class="pbar"><i style="width:'+ps+'%;background:'+CW+'"></i><i style="width:'+(100-ps)+'%;background:'+CS+'"></i></div>';
+    }
+    var W=640,HH=170,L=8,T=8,B=22,pw=W-L*2,ph=HH-T-B,bw=pw/24,mx=0,hs='';
+    for(z=0;z<24;z++){mx=Math.max(mx,G.wk.n?G.wk.hr[z]/G.wk.n:0,G.we.n?G.we.hr[z]/G.we.n:0);}
+    if(mx>0){
+      for(z=0;z<24;z++){
+        var x=L+z*bw,a=G.wk.n?G.wk.hr[z]/G.wk.n:0,b=G.we.n?G.we.hr[z]/G.we.n:0;
+        hs+='<rect x="'+(x+bw*0.08)+'" y="'+(T+ph-a/mx*ph)+'" width="'+(bw*0.4)+'" height="'+(a/mx*ph)+'" fill="'+CW+'"/>';
+        hs+='<rect x="'+(x+bw*0.52)+'" y="'+(T+ph-b/mx*ph)+'" width="'+(bw*0.4)+'" height="'+(b/mx*ph)+'" fill="'+CR+'"/>';
+        if(z%3===0)hs+='<text x="'+(x+bw/2)+'" y="'+(HH-6)+'">'+z+'時</text>';
+      }
+    }
+    var avgW=G.wk.n?G.wk.s/G.wk.n:0,avgE=G.we.n?G.we.s/G.we.n:0,avgKW=G.wk.n?G.wk.k/G.wk.n:0,avgKE=G.we.n?G.we.k/G.we.n:0;
+    var summary=vbars([
+      {l:"平日 勉強",parts:[{v:avgW,c:CW}]},{l:"休日 勉強",parts:[{v:avgE,c:CR}]},
+      {l:"平日 サボり",parts:[{v:avgKW,c:CS}]},{l:"休日 サボり",parts:[{v:avgKE,c:CS}]}
+    ],W,170,0);
+    var dow=['日','月','火','水','木','金','土'],dowItems=[];
+    for(z=0;z<7;z++){dowItems.push({l:dow[z],parts:[{v:D7[z].n?D7[z].s/D7[z].n:0,c:(z===0||z===6)?CR:CW}]});}
+    var recent=days.slice(-45),dayItems=recent.map(function(q){
+      return {l:(q.dt.getMonth()+1)+"/"+q.dt.getDate(),parts:[{v:q.s,c:q.rest?CR:CW},{v:q.k,c:CS}]};
+    });
+    $("anbody").innerHTML=
+      '<div class="cap2">平日と休日の1日の平均</div>'
+      +'<div class="legend"><span><i class="dot s"></i>平日</span><span><i class="dot" style="background:'+CR+'"></i>休日（土日・祝日）</span><span><i class="dot" style="background:'+CS+'"></i>サボり</span></div>'
+      +summary
+      +'<div class="cap2">勉強とサボりの割合</div>'
+      +ratio(G.wk,"平日")+ratio(G.we,"休日")
+      +'<div class="cap2">教科の割合</div>'
+      +donut(G.wk,"平日の教科")+donut(G.we,"休日の教科")
+      +'<div class="cap2">曜日ごとの1日の平均（勉強）</div>'
+      +vbars(dowItems,W,170,0)
+      +'<div class="cap2">時間帯別（1日の平均）</div>'
+      +'<div class="legend"><span><i class="dot s"></i>平日</span><span><i class="dot" style="background:'+CR+'"></i>休日</span></div>'
+      +'<svg class="chart" viewBox="0 0 '+W+' '+HH+'" role="img" aria-label="平日と休日の時間帯別の勉強時間">'+hs+'</svg>'
+      +'<div class="cap2">日ごとの記録（直近45日）</div>'
+      +'<div class="legend"><span><i class="dot s"></i>勉強（平日）</span><span><i class="dot" style="background:'+CR+'"></i>勉強（休日）</span><span><i class="dot" style="background:'+CS+'"></i>サボり</span></div>'
+      +vbars(dayItems,W,200,5)
+      +'<div class="plg">祝日は、日本の祝日（振替休日・国民の休日を含む）を休日として数えています。記録の日数が少ない間は参考値です。</div>';
+  }
+  async function autoBackupToGoogleDrive(){
+    var mcp=null,d=new Date();
+    try{if(window.claude&&window.claude.use)mcp=await window.claude.use("mcp");}catch(e){}
+    var text="タイマー（学習記録）のバックアップ\n作成: "+today()+" "+hm(d.getTime())+"（日本時間）\n復元: [JSON] の部分を「記録を書き出す」→「JSONから復元」に貼り付けると戻せます。\n\n[CSV]\n"+buildExportText()+"\n\n[JSON]\n"+buildJson()+"\n";
+    if(mcp){
+      var title="タイマー_学習記録バックアップ.txt";
+      if(gdBusy)return;
+      gdBusy=true;
+      try{
+        var made=await mcp.callTool("Google Drive","create_file",{title:title,contentMimeType:"text/plain",disableConversionToGoogleType:true,textContent:text});
+        var newId=made&&made.payload&&made.payload.id;
+        gdAt=Date.now();gdErr=false;gdMsg="";
+        if(newId){
+          try{
+            var found=await mcp.callTool("Google Drive","search_files",{query:"title = '"+title+"' and trashed = false and owner = 'me'",excludeContentSnippets:true,pageSize:20});
+            var fl=(found&&found.payload&&found.payload.files)||[];
+            for(var q=0;q<fl.length;q++){
+              if(fl[q].id!==newId&&fl[q].title===title)await mcp.callTool("Google Drive","trash_file",{fileId:fl[q].id});
+            }
+          }catch(e2){gdMsg="（古いファイルの整理に失敗）";}
+        }
+      }catch(e){
+        gdAt=Date.now();gdErr=true;
+        var c=e&&e.code;
+        gdMsg=c==="needs_reauth"?"ドライブの再接続が必要":c==="server_not_connected"?"ドライブが未接続":c==="approval_required"?"許可が必要":c==="blocked_by_policy"?"組織の設定で禁止":"送信失敗";
+      }
+      gdBusy=false;
+      render();return;
+    }
+    var GAS_URL="https://script.google.com/macros/s/AKfycby6cC2NNWxh-SLIqbzU_3WsohlqcD82tj04Cy1d1m0ManOzY27xnWk9ea6xmUcGtzao/exec";
+    try{
+      await fetch(GAS_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({record:buildExportText(),date:today()})});
+      gdAt=Date.now();gdErr=false;gdMsg="";
+    }catch(e){gdAt=Date.now();gdErr=true;gdMsg="送信失敗";}
+    render();
+  }
+  function syncText(){
+    var t=[];
+    if(!db)t.push("保存: この端末のみ");
+    else if(syncErr)t.push("同期: 失敗（再試行中）");
+    else if(syncAt)t.push("同期: "+hm(syncAt)+" に保存");
+    else t.push("同期: 準備中");
+    if(gdAt)t.push("ドライブ: "+hm(gdAt)+(gdErr?" "+(gdMsg||"送信失敗"):" 保存しました"+(gdMsg?" "+gdMsg:"")));
+    return t.join("　");
+  }
+  function applyFix14(){
+    if(fixed13||today()!=="2026-11-4")return;
+    fixed13=true;
+    var T18=new Date(2026,10,4,18,0,0,0).getTime(),o=hist[today()],moved=0;
+    if(o&&o.sg){
+      o.sg.forEach(function(x){if(x.k==="s:生物"&&x.s>=T18){x.k="s:世界史";moved+=x.e-x.s;}});
+      o.sg=mergeSg(o.sg);
+    }
+    var mv=Math.min(ms["生物"]||0,moved);
+    if(mv>0){
+      ms["世界史"]=(ms["世界史"]||0)+mv;
+      ms["生物"]=(ms["生物"]||0)-mv;
+      if(ms["生物"]<1000)delete ms["生物"];
+      if(cur==="世界史")streak=ms["世界史"];
+      dirtyYears[today()]=true;
+    }
+    logEdit("自動修正: 18時からの生物を世界史に");
+    save();
+  }
+  function applyFix16(){
+    if(fixed15||today()!=="2026-11-8")return;
+    fixed15=true;
+    var study=0,k;
+    for(k in ms)study+=ms[k];
+    running=false;
+    endedAt=Math.max(first,Math.min(Date.now(),1794107943189));
+    restMs=0;
+    offMs=Math.max(0,endedAt-first-study);
+    logEdit("自動修正: タイマー停止、サボり時間を0分");
+    save();
+  }
+  function applyFix17(){
+    if(fixed16||today()!=="2026-11-11")return;
+    var D=function(h,m){return new Date(2026,10,11,h,m,0,0).getTime();};
+    var a=addManual("英語",D(19,0),D(19,30)),b=addManual("塾　英語",D(20,0),D(21,20));
+    if(a===""&&b==="")fixed16=true;
+  }
+  var SWFAR=1e13,sw=false,swRun=0;
+  function fmtHMS(ms){
+    var s=Math.floor(Math.max(0,ms)/1000);
+    return pad(Math.floor(s/3600))+":"+pad(Math.floor(s/60)%60)+":"+pad(s%60);
+  }
+  function fmtHM(ms){var m=Math.floor(Math.max(0,ms)/60000);return pad(Math.floor(m/60))+":"+pad(m%60);}
+  function swToggle(){
+    account(Date.now());
+    sw=!sw;
+    if(sw){
+      swRun=0;
+      if(mode==="work"){total=DUR.work;if(running)endAt=Date.now()+SWFAR;}
+    }else if(mode==="work"){
+      total=DUR.work;remaining=total;
+      if(running)endAt=Date.now()+total;
+    }
+    save();render();
+  }
+  function swBreak(){
+    var now=Date.now();
+    account(now);
+    if(!(sw&&running&&mode==="work"&&swRun>=DUR.work))return;
+    mode="rest";total=DUR.rest;remaining=total;endAt=now+total;swRun=0;
+    setSeg(now);save();render();
+  }
+  function openEnd(){
+    if(endedAt){offMs+=Date.now()-endedAt;endedAt=0;setSeg(Date.now());save();render();return;}
+    var d=new Date();
+    $("etime").value=pad(d.getHours())+":"+pad(d.getMinutes());
+    $("ereason").value="";
+    $("endm").hidden=false;
+  }
+  function doEnd(){
+    var v=$("etime").value,now=Date.now();
+    if(!v)return;
+    var p=v.split(":"),t=new Date();
+    t.setHours(+p[0],+p[1],0,0);
+    endedAt=Math.min(now,Math.max(t.getTime(),first||0));
+    account(endedAt);running=false;setSeg(endedAt);
+    lastBk=0;
+    var rs=$("ereason").value.trim();if(rs)addReason(endedAt,rs);
+    setTimeout(function(){var hh=new Date().getHours();if(hh>=19&&hh<23)autoBackupToGoogleDrive();},400);
+    save();render();
+    $("endm").hidden=true;
+  }
+
+  $("start").onclick=toggle;
+  face.onclick=toggle;
+  face.onkeydown=function(e){if(e.key===" "||e.key==="Enter"){e.preventDefault();toggle();}};
+  $("skip").onclick=function(){account(Date.now());switchMode();setSeg(Date.now());flash();};
+  $("norest").onclick=function(){noRest=!noRest;save();render();};
+  $("reset").onclick=function(){
+    account(Date.now());
+    running=false;mode="work";total=DUR.work;remaining=total;swRun=0;setSeg(Date.now());save();render();
+  };
+  $("sminus").onclick=function(){sets=Math.max(0,sets-1);save();render();};
+  $("splus").onclick=function(){sets++;save();render();};
+  $("rtoggle").onclick=function(){
+    var h=$("rec").hidden;
+    $("rec").hidden=!h;
+    this.textContent=h?"隠す":"表示";
+    this.setAttribute("aria-expanded",h?"true":"false");
+  };
+  $("stoggle").onclick=function(){
+    var h=$("subjects").hidden;
+    $("subjects").hidden=!h;
+    this.textContent=h?"隠す":"教科";
+    this.setAttribute("aria-expanded",h?"true":"false");
+  };
+  $("list").onclick=function(e){
+    var li=e.target.closest&&e.target.closest("li"),n=li&&li.getAttribute("data-n");
+    if(n)openEdit(n);
+  };
+  $("esave").onclick=saveEdit;
+  $("ecan").onclick=function(){$("editm").hidden=true;};
+  $("subedit").onclick=function(){renderSubEdit();$("subm").hidden=false;};
+  $("subclose").onclick=function(){$("subm").hidden=true;};
+  $("subadd").onclick=function(){
+    var v=$("subnew").value.trim();
+    if(!v||v==="未選択"||SUBJ.indexOf(v)>=0)return;
+    saveSubj(customList().concat([v]));
+    $("subnew").value="";
+    renderSubEdit();
+  };
+  $("sublist2").onclick=function(e){
+    var n=e.target.getAttribute&&e.target.getAttribute("data-d");
+    if(!n)return;
+    if(cur===n)cur="";
+    saveSubj(customList().filter(function(x){return x!==n;}));
+    save();render();renderSubEdit();
+  };
+  $("anbtn").onclick=function(){drawAnalysis();drawAnalysisPlus();$("anm").hidden=false;};
+  $("dbretry").onclick=function(){dbTry=0;dbInit(0);};
+  $("swbtn").onclick=swToggle;
+  $("swrest").onclick=swBreak;
+  $("ptoday").onclick=function(){$("pdate").value=pad2d(new Date());};
+  $("pyest").onclick=function(){var d=new Date();d.setDate(d.getDate()-1);$("pdate").value=pad2d(d);};
+  $("goalbtn").onclick=openGoals;
+  $("goalclose").onclick=function(){$("goalm").hidden=true;};
+  $("goalsave").onclick=saveGoalForm;
+  $("calbtn").onclick=function(){if(!calSel)calSel=today();$("calbody").innerHTML=calHtml();$("calm").hidden=false;};
+  $("calclose").onclick=function(){$("calm").hidden=true;};
+  $("calbody").onclick=function(e){
+    var t=e.target;
+    if(t.id==="calp"||t.id==="caln"){
+      calM+=(t.id==="calp"?-1:1);
+      if(calM<0){calM=11;calY--;}
+      if(calM>11){calM=0;calY++;}
+      $("calbody").innerHTML=calHtml();return;
+    }
+    var c=t.closest&&t.closest(".cc"),k=c&&c.getAttribute("data-k");
+    if(k){calSel=k;$("calbody").innerHTML=calHtml();}
+  };
+  $("anclose").onclick=function(){$("anm").hidden=true;};
+  $("gdbtn").onclick=function(){var b=this;b.disabled=true;autoBackupToGoogleDrive().then(function(){b.disabled=false;});};
+  $("expbtn").onclick=exportText;
+  $("bkrestore").onclick=restoreBk;
+  $("expjson").onclick=function(){$("exptext").value=buildJson();$("exptext").readOnly=true;$("impgo").hidden=true;};
+  $("impmode").onclick=function(){var b=$("impgo");$("exptext").value="";$("exptext").readOnly=false;$("exptext").placeholder="書き出したJSONをここに貼り付けてください";b.hidden=false;b.textContent="復元する";impArm=false;$("bkinfo").textContent="";};
+  $("impgo").onclick=function(){importJson(this);};
+  $("expcopy").onclick=copyText;
+  $("expclose").onclick=function(){$("expm").hidden=true;};
+  $("endbtn").onclick=openEnd;
+  $("eok").onclick=doEnd;
+  $("ecancel").onclick=function(){$("endm").hidden=true;};
+  $("histbtn").onclick=function(){$("hist").hidden=false;drawChart(range);};
+  $("hclose").onclick=function(){$("hist").hidden=true;};
+  $("hours").onclick=function(e){var el=e.target.closest&&e.target.closest("[data-h]");if(el)showHour(+el.getAttribute("data-h"));};
+  $("chart").onclick=function(e){
+    var g=e.target.closest&&e.target.closest("g.bdy"),k=g&&g.getAttribute("data-d");
+    if(k)showDay(k);
+  };
+  $("tabs").onclick=function(e){var r=e.target.getAttribute&&e.target.getAttribute("data-r");if(r)drawChart(r);};
+  document.addEventListener("visibilitychange",function(){tick();save();});
+  window.addEventListener("pagehide",function(){account(Date.now());save();});
+  load();
+  account(Date.now());
+  loadSubj();
+  renderPresets();
+  loadBk();
+  dbInit();
+  setInterval(tick,200);
+  render();
+})();
+</script>
+</body>
+</html>
